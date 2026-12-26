@@ -1,44 +1,51 @@
-# Lorebook Studio API Probe (test branch)
+# Lorebook Studio API Probe v0.2.0 (test branch)
 
 Disposable compatibility experiment for Lumiverse/Spindle, **not** the production Lorebook Studio editor. This branch is intentionally isolated from main.
 
-## Install and run
+## Install or update and run
 
-1. In Lumiverse's Extensions panel, enter `https://github.com/smeikle82/lumiverse-lorebook-studio`.
-2. Select the **test** branch in the installation branch selector (do not use main).
-3. Install/enable the extension and grant **world_books** permission. Reload the frontend if necessary.
-4. Open the **Lorebook API Probe** drawer tab (or find the tab with Ctrl+K).
-5. Click **Run compatibility tests** once, keep the browser tab connected, and wait for the cleanup result.
-6. Click **Select JSON report** and copy the entire report. Send the JSON back for analysis. A failed individual field test is useful evidence, not necessarily a reason to stop the run.
+1. In Lumiverse's Extensions panel, install or update `https://github.com/smeikle82/lumiverse-lorebook-studio` on the **test** branch.
+2. Enable the extension and grant **world_books**. The new **characters** and **personas** permissions are optional for the second test group; grant them if you want to verify attachments.
+3. Open **Lorebook API Probe** in the drawer (or find it with Ctrl+K). Verify that the header indicates **v0.2.0**.
+4. To include the new association tests, select **Include character/persona attachment tests**. This creates and removes a disposable character and a non-default persona. It does not open a chat, switch personas or modify any existing card.
+5. Click **Run compatibility tests** once. Keep the browser connected and wait for the cleanup result.
+6. Click **Select JSON report**, copy the entire report, and send it back for analysis.
 
-There are no build steps or dependencies; `dist/backend.js` and `dist/frontend.js` are the hand-authored, install-ready entry points.
+There are no build steps or dependencies; `dist/backend.js` and `dist/frontend.js` are the hand-authored install-ready entry points.
 
-## What this verifies
+## What's new in v0.2.0
 
-- Read access, two disposable books, book metadata and folder creation/update.
-- Entry CRUD, pagination, native UID, and every writable native entry field, with explicit backend-versus-frontend persistence evidence.
-- Primary and secondary keywords, content, comment, disabled/constant/vectorized flags, scan settings, greeting exclusion, timing, priority, position/depth/role/order, probability, recursion, inclusion group settings, organization (folder/tags), outlet and named marker fields, and extension metadata.
-- Fresh revision updates, stale revision rejection, and preservation on partial patches.
-- Batch update and rollback on a stale revision.
-- Cross-book copy using exposed fields (a new identity; **not** atomic native duplicate/move).
-- Disabled vectorized fixture's observable index status only. No embedding requests, active vector entries or reindexing.
-- Entry deletion, book deletion and cascading child deletion with independent read-back.
+- Valid built-in marker identifiers (`chat_history`, `char_description`, `scenario`), with marker position 7, a separate position-4 clearing test, and clear/restore tests for markers, outlets, folders, tags, secondary keys, role and scan depth.
+- Boolean normalization for native numeric 0/1 values. The original **exclude_greeting** true-write checks are retained: a numeric zero does not count as true.
+- Book folder direct-create observation and an explicit create-then-update workaround check. The known dropped folder is an INFO result; the workaround must still pass.
+- Namespaced extension metadata addition and removal, including preservation of sibling metadata and native marker/outlet fields.
+- Batch ordering, order-value read-back, and per-entry keyword/folder/tag patching.
+- Independent cross-book copying through portable fixture JSON, with a new identity. This is **not** native import/export or atomic move.
+- Backend and frontend token count using the same synthetic text and explicit model (`gpt-4o-mini`). No saved provider connection or LLM generation required; tokenizer setup/fallback can affect exactness.
+- Frontend observations of fixture-specific world-book/entry update events and discovery of the native lorebook editor modal in the host catalog (not invocation or confirmation of visual refresh).
+- Read-only global association checks before/after; existing book IDs are not logged.
+- Optional disposable character and non-default persona attachment creation, replacement and removal, with read-only active/default persona checks and separate verified cleanup.
 
-Each result is PASS, FAIL, ERROR, SKIP or INFO. PASS can mean the independent frontend read verified a field even if the backend DTO omitted it, or that backend read-back alone verified it; see the detail/evidence. A differing frontend value is a failure. SKIP means unverified or unavailable, not supported. The report captures the live server's version/commit when the version API is available.
+The original entry field coverage, CRUD, pagination, UID, per-field frontend/backend comparisons, revision conflict, partial update preservation, transactional batch rollback and automatic cleanup remain in place.
+
+Each result is PASS, FAIL, ERROR, SKIP or INFO. PASS can mean the independent frontend read verified a field even if the backend DTO omitted it, or that backend read-back alone verified it; see the detail/evidence. A differing frontend value is a failure. SKIP means unverified or unavailable, not supported. INFO describes observations or a known limitation, not a successful write. The report records the live server's version/commit when available.
 
 ## Safety / scope
 
-- The extension does nothing until explicitly run. No generation, activation, global selection, provider call, or attachment changes. Existing books' contents are not included in the report.
-- Every fixture is created with a unique run ID in its name and metadata. A backend ownership guard checks fixture IDs and the marker before mutation/cleanup. The frontend sends observations only, not write targets or arbitrary mutation input.
-- A per-user backend lock prevents concurrent runs. A disconnected frontend snapshot times out after 15 seconds; the backend continues toward cleanup.
-- Cleanup runs in a finally block and deletes only IDs returned by this run's own create calls, after checking the metadata marker. If a server/runtime crash or failed deletion leaves a fixture behind, inspect the exact `[Lorebook Studio Probe]` name/ID listed in the report or server log; do not mass-delete unrelated data. A create with a lost response may require manual inspection by exact name. As a precaution, run with no RP generation in progress.
-- Do not edit, attach, or populate probe books while the test is running. The extension will delete books it created and all their entries on cleanup.
+- Does nothing until explicitly run. No generation, active vector entry indexing, actual reindex, global writes, RP changes or provider requests. We only count supplied synthetic text.
+- Each fixture has a unique run ID in its name and an ownership marker. Backend checks the returned fixture ID and marker before mutation/cleanup; frontend sends observations only.
+- Optional character/persona tests ask for explicit selection and skip when relevant permissions are unavailable. Never create a default persona, switch the active persona, launch a chat or attach existing books/cards.
+- The extension never sweeps by prefix. Only created IDs are deleted; association fixtures are deleted before books, and the remaining book entries are checked for cascade deletion.
+- A per-user backend lock prevents concurrent runs. A disconnected frontend snapshot times out after 15 seconds; backend continues toward cleanup.
+- If the runtime crashes or deletion fails, inspect the exact `[Lorebook Studio Probe]` names/IDs in the report or server log. A lost create response may require manual inspection of the exact name. Run with no RP generation in progress and do not edit or populate probe fixtures while they exist.
 
 ## Known limits / next step
 
-The current documented Spindle world-books surface does not expose native duplicate/move/reorder, native folder bulk management, native import/export or book-level vector reindex/diagnostics methods. These are explicitly reported as skipped rather than bypassing the extension boundary. Association/activation, token reporting and UI interoperability also need additional focused testing. This probe is designed to establish the next PRD's supported API vs. upstream gaps, **not** claim full feature parity.
+The live 0.1.0 run on staging commit `d410162d` found that the backend's book create drops folder, although explicit folder update persists; `exclude_greeting` true writes did not persist; and two marker tests used invalid IDs. The 0.2.0 probe addresses the test mistakes without hiding genuine missing functionality.
 
-Source baseline inspected: [Lumiverse staging tree c22db50](https://github.com/prolix-oc/Lumiverse/tree/c22db50e6ea19fbede3457918769114452ce17a5), in particular the backend world-books DTO/service, frontend domain API and `world-books` developer docs. The live report is authoritative for your installed version.
+Native import/export formats and archives, identity-preserving duplicate/move, native bulk folder actions, book-level vector reindex, full diagnostics and token-report UI are not exposed by the inspected world-books Spindle surface. A new chat cannot be created via the documented chat CRUD surface, so chat association and activation diagnostics are still skipped rather than modifying a real RP. Global mutation is intentionally not tested. Native visual editor interoperability needs a separate manual test. Do not interpret a workaround or event-observation PASS as an implementation of a missing native operation.
+
+Source baseline: [Lumiverse staging d410162d](https://github.com/prolix-oc/Lumiverse/tree/d410162d), world-books service/backend DTO, frontend domain API, Spindle host surfaces, and developer docs. Live results remain authoritative for the installed version.
 
 ## Local checks
 
@@ -47,4 +54,4 @@ npm run check
 npm test
 ```
 
-Mock tests cover happy path, missing DTO fields vs. lost writes, failed frontend snapshot, partial creation failure, failed cleanup and progress-delivery failure. They are not a live Lumiverse integration test.
+Mock tests cover the original six behavior paths plus integer booleans versus genuinely lost writes, valid marker inputs, bulk ordering/namespace/diagnostics, optional association ownership/cleanup, missing permissions and partial cleanup failure. Mock tests are not live Lumiverse integration tests.

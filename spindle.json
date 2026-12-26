@@ -1,12 +1,12 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "name": "Lorebook Studio API Probe",
   "identifier": "lorebook_studio_api_probe",
   "author": "Thanatos",
   "github": "https://github.com/smeikle82/lumiverse-lorebook-studio",
   "homepage": "https://github.com/smeikle82/lumiverse-lorebook-studio/tree/test",
   "description": "Temporary, isolated compatibility probe for native lorebook editing through Spindle.",
-  "permissions": ["world_books"],
+  "permissions": ["world_books", "characters", "personas"],
   "entry_backend": "dist/backend.js",
   "entry_frontend": "dist/frontend.js"
 }
