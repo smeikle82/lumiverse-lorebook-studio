@@ -1,6 +1,6 @@
 # Lorebook Studio
 
-A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 development preview 0.1.5 — entry actions on dev; not yet a full replacement for the native editor.**
+A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 preview 0.1.5 — approved for main; not yet a full replacement for the native editor.**
 
 ## Install
 
@@ -25,6 +25,8 @@ The manifest and dependency-free build files are committed. No local build is ne
 - Native editor remains available outside Studio. No direct REST or database access, no generation, no automatic reindex or attachment changes. The vector flag is an explicit entry setting; native indexing may follow the host's behavior.
 
 ## QA status
+
+Version 0.1.5 passed all **52 automated tests** and desktop/mobile Chromium QA in [run 51997005480](https://github.com/smeikle82/lumiverse-lorebook-studio/actions/runs/51997005480), covering the chat shortcut and entry context actions, copy verification, source preservation, folder moves and confirmed deletion. Tests use a simulated host. The owner approved promotion to main.
 
 Version 0.1.3 passed all **45 automated tests** and real-browser Chromium QA in [run 51990607270](https://github.com/smeikle82/lumiverse-lorebook-studio/actions/runs/51990607270). The owner approved the updated creation workflow on their live installation. Broader live-host acceptance is still ongoing.
 
