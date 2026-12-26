@@ -73,7 +73,7 @@ test('external deletion preserves dirty recovery and never resurrects the entry'
 test('book and entry CRUD, cancel confirmation and verified cascade',()=>scenario(async(n,h)=>{
   await h.click(h.button('+ Book'));h.edit(h.field('Name'),'Disposable');h.edit(h.field('Description'),'Fixture');h.edit(h.field('Folder (blank = unfiled)'),'Tests');await h.click(h.button('Create'));await until(()=>h.field('Book actions: Disposable'),'book row');const b=[...n.books.values()].find(x=>x.name==='Disposable');assert.equal(b.folder,'Tests');
   await h.click(h.field('Book actions: Disposable'));await h.click(h.button('Edit book'));h.edit(h.field('Name'),'Renamed');await h.click(h.button('Save book'));await until(()=>n.books.get(b.id).name==='Renamed','book renamed');
-  await until(()=>h.field('Book actions: Renamed'),'renamed row');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('New entry'));h.edit(h.field('New entry title'),'Temp entry');await h.click(h.button('Create'));await until(()=>h.field('Entry content'),'new entry editor');const e=n.records(b.id)[0];assert.equal(e.disabled,true);
+  await until(()=>h.field('Book actions: Renamed'),'renamed row');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('New entry'));await until(()=>h.field('Entry content'),'new entry editor');const e=n.records(b.id)[0];assert.equal(e.disabled,true);assert.equal(e.comment,'');assert.equal(h.dom.document.activeElement,h.field('Entry title'));
   h.confirm(false);await h.click(h.button('Delete entry'));assert.ok(n.entries.has(e.id));h.confirm(true);await h.click(h.button('Delete entry'));await until(()=>!n.entries.has(e.id),'entry deleted');await until(()=>!h.field('Entry content'),'empty editor');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('Delete book'));await until(()=>!n.books.has(b.id),'book deleted');
 }));
 test('incomplete list never replaces verified cache or marks a record deleted',()=>scenario(async(n,h)=>{
@@ -136,5 +136,25 @@ test('book actions target their own book and preserve the active editor',()=>sce
   await h.click(h.field('Book actions: Creatures'));h.confirm(true);await h.click(h.button('Delete book'));await until(()=>!n.books.has('b2'),'other book deleted');assert.equal(h.field('Entry content'),content);assert.ok(n.entries.has('e1'));
 }));
 test('new entry action targets other book instead of active editor book',()=>scenario(async(n,h)=>{
-  await h.pick();await h.click(h.field('Book actions: Bestiary'));await h.click(h.button('New entry'));h.edit(h.field('New entry title'),'New creature');await h.click(h.button('Create'));await until(()=>h.field('Entry title')?.value==='New creature','new entry selected');assert.equal(n.records('b2').find(e=>e.comment==='New creature').disabled,true);assert.equal(n.records('b1').length,2);
+  await h.pick();const active=h.field('Entry content');await h.click(h.field('Book actions: Bestiary'));await h.click(h.button('New entry'));await until(()=>h.field('Entry content')!==active,'new entry selected');
+  const e=n.records('b2').find(e=>e.comment==='');assert.ok(e);assert.equal(e.disabled,true);assert.equal(e.constant,false);assert.equal(e.vectorized,false);assert.equal(e.content,'');assert.deepEqual(e.key,[]);assert.deepEqual(e.keysecondary,[]);assert.equal(n.records('b1').length,2);assert.equal(h.field('Entry title').value,'');assert.equal(h.dom.document.activeElement,h.field('Entry title'));assert.ok(h.node(e.id).textContent.startsWith('Untitled'));assert.equal(h.modals.length,1);
+  h.edit(h.field('Entry title'),'New creature');assert.ok(h.node(e.id).textContent.startsWith('New creature'));await until(()=>n.entries.get(e.id).comment==='New creature','title autosaved');
+}));
+
+test('toolbar creates blank entry once while pending, reveals it under filters and keeps prior draft',()=>scenario(async(n,h)=>{
+  await h.pick();h.edit(h.field('Entry content'),'prior draft');
+  h.edit(h.field('Entry filter'),'enabled','change');
+  const original=n.api.world_books.entries.create;let release;
+  n.api.world_books.entries.create=async(...args)=>{await new Promise(r=>release=r);return original(...args);};
+  const toolbar=h.button('+ Entry');await h.click(toolbar);await until(()=>release,'create pending');assert.equal(toolbar.disabled,true);await h.click(toolbar);
+  release();await until(()=>h.field('Entry title').value===''&&h.field('Entry content').value==='','new entry editor');
+  assert.equal(h.field('Entry filter').value,'all');assert.equal(n.records('b1').length,3);
+  assert.equal(mutating(n).filter(x=>x.command==='entryCreate').length,1);assert.equal(h.dom.document.activeElement,h.field('Entry title'));await saved(n,'e1','prior draft');
+}));
+test('failed creation does not replace active editor or automatically retry',()=>scenario(async(n,h)=>{
+  await h.pick();const editor=h.field('Entry content');
+  n.api.world_books.entries.create=async()=>{throw Error('Simulated create failure');};
+  await h.click(h.button('+ Entry'));await until(()=>h.text().includes('Simulated create failure'),'failure visible');
+  assert.equal(h.field('Entry content'),editor);assert.equal(h.button('+ Entry').disabled,false);
+  assert.equal(mutating(n).filter(x=>x.command==='entryCreate').length,1);assert.equal(n.records('b1').length,2);
 }));

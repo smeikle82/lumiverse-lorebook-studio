@@ -70,6 +70,26 @@ with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
         expect(desktop.get_by_role("menu")).to_have_count(0)
         assert desktop.get_by_role("button", name="Book details", exact=True).count() == 0
         print("PASS book action menu, right click, keyboard, outside dismissal, editor preservation")
+        # New entry should be a single action, not a title modal.
+        desktop.get_by_label("Book actions: Bestiary revised", exact=True).click()
+        desktop.get_by_role("menuitem", name="New entry").click()
+        title = desktop.get_by_label("Entry title", exact=True)
+        expect(title).to_have_value("")
+        expect(title).to_be_focused()
+        expect(content).to_have_value("")
+        expect(desktop.get_by_label("Primary keywords")).to_have_value("")
+        expect(desktop.get_by_label("Entry status")).to_have_value("true")
+        expect(desktop.get_by_label("Activation method")).to_have_value("Key match")
+        expect(desktop.locator(".host-modal")).to_have_count(1)
+        new_entry = desktop.locator('[data-node]', has_text="Untitled")
+        expect(new_entry).to_be_visible()
+        title.fill("New creature")
+        expect(new_entry).to_have_count(0)
+        expect(desktop.locator('[data-node]', has_text="New creature")).to_be_visible()
+        desktop.wait_for_function("Array.from(window.qa.n.entries.values()).some(e => e.world_book_id === 'b2' && e.comment === 'New creature' && e.disabled)")
+        desktop.locator('[data-node="e1"]').click()
+        expect(content).to_have_value("Original city")
+        print("PASS one-click entry creation, blank defaults, focused title and live tree rename")
         assert content.bounding_box()["width"] > 500
         assert content.bounding_box()["height"] > 300
         expect(desktop.locator(".lbs .inspector")).to_be_hidden()

@@ -1,4 +1,4 @@
-# Live acceptance checklist — 0.1.1 dev
+# Live acceptance checklist — 0.1.3 dev
 
 The automated suite now covers the core and frontend event paths listed below (see [QA report](QA-0.1.1.md)). This is a live-host compatibility checklist, not a request that the owner repeat every automated scenario manually. For initial owner review, install the branch, open the workspace, judge layout/workflow, verify a disposable entry round trip and report unexpected behavior. Additional cases are for targeted investigation only.
 
@@ -8,7 +8,7 @@ Record host version/commit, browser/desktop, observed result and screenshots/err
 
 - Install branch dev, grant world_books, open the drawer and workspace; verify full available viewport and theme, independent scrolling, inspector closed on initial open, no unexpected page scrolling.
 - Create a uniquely named temporary **unattached** book with folder and description; confirm in native editor.
-- Create two entries (disabled by default); write multiline lore, macros, quotes, and a long entry (50,000 characters). Open/close inspector and focus while typing; content, selection and undo should survive focus toggles. Resize both panes, reopen, and check widths.
+- Create two entries using New entry and + Entry (no popup; Untitled, blank title/content/keywords, disabled, title focused); write multiline lore, macros, quotes, and a long entry (50,000 characters). Open/close inspector and focus while typing; content, selection and undo should survive focus toggles. Resize both panes, reopen, and check widths.
 - Create a second book and folder. Search for a unique keyword/content/tag across books; confirm counts and results. Test enabled/method filters. Narrow window: both side panes must be reachable and dismissible.
 - Select another entry rapidly while a save is pending; no stale response is attributed to the wrong entry.
 
