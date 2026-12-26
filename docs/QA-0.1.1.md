@@ -5,7 +5,8 @@
 - `npm run check`: clean build, both entry syntax checks, **41/41 tests passed**.
 - 18 original core and command tests; 23 integration tests use the actual generated frontend `setup(ctx)` and actual backend `dispatch` with an account-scoped synthetic native API, simulated message bridge and deterministic DOM fixture. No real lore or user accounts.
 - Python browser test source compilation passed. Attempted Chromium launch failed because the local Playwright browser executable was not installed; no browser or visual result is claimed.
-- The real-browser suite and GitHub Actions workflow are available for repeatable desktop/narrow viewport CSS checks. CI execution is separate from local results.
+- GitHub Actions [run 51987565355](https://github.com/smeikle82/lumiverse-lorebook-studio/actions/runs/51987565355): core/DOM passed; Chromium launched and passed preliminary layout/focus assertions but timed out on the 50,000-character Playwright fill action. The smoke test was refined to distinguish normal real-user browser fill/keyboard save from a paste-equivalent large input event; product source was unchanged.
+- GitHub Actions [run 51987826858](https://github.com/smeikle82/lumiverse-lorebook-studio/actions/runs/51987826858), tested commit `ee7f279f30397731370e167a347a1c83299006d5`: **both jobs passed**. Core/DOM: 41 tests, build and checked-in dist verification. Real Chromium: desktop layout, Focus, ordinary browser fill and Ctrl+S, 50,000+ character input-event stress and save, search, native conflict, narrow layout/mutually exclusive overlays. Browser reported editor 730 × 432 CSS pixels after leaving Focus with the inspector open (1440 × 900 viewport). No browser page errors. The large input event is not a real clipboard-paste test.
 
 ## Reproduced and fixed
 
@@ -32,9 +33,9 @@ Other improvements: preserve confirmed Saved status across same-revision refresh
 - Conditional inspector fields, combined activation, nullable clearing, blocked greeting exclusion.
 - Failed tokenizer and model change, recovery persistence and explicit review after extension reload, retry and cleanup.
 
-## Still requires real host/browser verification
+## Still requires live host or deeper browser verification
 
-- Pixel-level layout, accessibility and actual browser-native undo/keyboard behavior; the Node DOM fixture does not implement rendering or undo.
+- Visual design preferences, a systematic accessibility audit, actual clipboard paste and browser-native undo depth. The real Chromium smoke run verified CSS dimensions, visibility, overlay behavior, retained selection and ordinary keyboard save; it did not systematically assess screenshots or undo.
 - Native Spindle modal placement/chrome, permissions, native event delivery/reconnect and exact host field round trips on installed Lumiverse.
 - Actual native tokenizer parity, atomic deletion limitations and all pre-existing Stage 2/3 parity gaps.
 

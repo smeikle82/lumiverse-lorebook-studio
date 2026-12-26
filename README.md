@@ -29,7 +29,7 @@ Version 0.1.1 expands automated verification from 18 to **41 passing tests** (18
 
 Seven reproduced regressions were fixed: keyboard saving before keyword blur, explicit save during an in-flight write, inline toggling replacing the content editor, opening panes from Focus, stale error after reverting a failed draft, stale search status after clearing, and simultaneous narrow-screen overlays. Read-only metadata and saved-state indicators also refresh correctly. Search loading and desktop pane width handling were tightened.
 
-An optional Playwright Chromium smoke test and a read-only GitHub Actions QA workflow are provided for real DOM, CSS and viewport checks. The local Chromium launch was blocked by the missing browser binary, so no real-browser success is claimed. See [QA report](docs/QA-0.1.1.md).
+The Playwright Chromium smoke test runs in a read-only GitHub Actions QA workflow. Both CI jobs passed in [run 51987826858](https://github.com/smeikle82/lumiverse-lorebook-studio/actions/runs/51987826858), including desktop and narrow-screen layout, keyboard saving, large input, search and conflict handling against the synthetic host. See [QA report](docs/QA-0.1.1.md).
 
 ## Test safely
 
@@ -54,4 +54,4 @@ npm run test:browser
 
 Source: `src/model.js` (field mapper/draft logic), `src/backend.js` (user/session-scoped allowlisted RPC), `src/frontend.js` (workspace). `npm run build` concatenates shared code into each standalone entry in `dist/`, avoiding runtime imports or external assets. Commit regenerated files with source changes.
 
-`main` remains reserved for approved releases. `test` preserves the API probe. Live acceptance and real-browser CI results are pending; do not merge automatically.
+`main` remains reserved for approved releases. `test` preserves the API probe. Live Lumiverse acceptance is pending; do not merge automatically.
