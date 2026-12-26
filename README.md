@@ -1,13 +1,13 @@
 # Lorebook Studio
 
-A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Development preview 0.1.3 — Stage 1, not a replacement for the native editor yet.**
+A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 preview 0.1.3 — approved for the main branch; not yet a full replacement for the native editor.**
 
-## Install for live testing
+## Install
 
-Install this repository's **dev** branch through Lumiverse's Spindle extension manager:
+Install this repository through Lumiverse's Spindle extension manager:
 
 - Repository: https://github.com/smeikle82/lumiverse-lorebook-studio
-- Branch: `dev`
+- Branch: `main` (approved builds), or `dev` (development and testing)
 - Identifier: `lorebook_studio`
 - Permission: `world_books`
 
@@ -24,6 +24,8 @@ The manifest and dependency-free build files are committed. No local build is ne
 - Native editor remains available outside Studio. No direct REST or database access, no generation, no automatic reindex or attachment changes. The vector flag is an explicit entry setting; native indexing may follow the host's behavior.
 
 ## QA status
+
+Version 0.1.3 passed all **45 automated tests** and real-browser Chromium QA in [run 51990607270](https://github.com/smeikle82/lumiverse-lorebook-studio/actions/runs/51990607270). The owner approved the updated creation workflow on their live installation. Broader live-host acceptance is still ongoing.
 
 Version 0.1.1 expands automated verification from 18 to **41 passing tests** (18 core/command tests and 23 frontend integration scenarios). The integration suite runs the actual built frontend and backend dispatch against a synthetic native host, exercising UI events, draft saves and recovery, CRUD, filtering, long text, conflict handling, token failure and responsive pane state. It is not a pixel-layout test.
 
@@ -54,4 +56,4 @@ npm run test:browser
 
 Source: `src/model.js` (field mapper/draft logic), `src/backend.js` (user/session-scoped allowlisted RPC), `src/frontend.js` (workspace). `npm run build` concatenates shared code into each standalone entry in `dist/`, avoiding runtime imports or external assets. Commit regenerated files with source changes.
 
-`main` remains reserved for approved releases. `test` preserves the API probe. Live Lumiverse acceptance is pending; do not merge automatically.
+`main` is reserved for approved builds, `dev` for further development and testing, and `test` preserves the API probe. Promote changes from `dev` to `main` only after approval.
