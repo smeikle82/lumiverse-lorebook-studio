@@ -38,6 +38,22 @@ export function entryPatch(input){
   }
   return out;
 }
+// Copy only native fields that Studio understands. Identity, vector index data,
+// and opaque extension metadata are intentionally never carried across.
+export function copyEntrySpec(source,duplicate=false){
+  const row=normalEntry(source),patch={},skipped=[];
+  for(const key of [...BOOLEAN,...ARRAYS,...TEXT,...NULL_TEXT,...NUMERIC]){
+    if(key==='disabled'||!own(row,key))continue;
+    try{Object.assign(patch,entryPatch({[key]:row[key]}));}catch{skipped.push(key);}
+  }
+  if(!own(patch,'content')||!own(patch,'key')||!own(patch,'comment'))throw Error('Source entry is missing essential copy fields');
+  if(duplicate)patch.comment=(patch.comment.trim()||'Untitled')+' (copy)';
+  patch.disabled=true;
+  if(row.exclude_greeting)skipped.push('exclude_greeting');
+  if(row.extensions&&Object.keys(row.extensions).length)skipped.push('opaque extension metadata');
+  if(row.vectorized)skipped.push('existing vector embeddings');
+  return {patch,skipped};
+}
 export function bookPatch(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid book fields');
   const out={};

@@ -39,6 +39,22 @@ export function entryPatch(input){
   }
   return out;
 }
+// Copy only native fields that Studio understands. Identity, vector index data,
+// and opaque extension metadata are intentionally never carried across.
+export function copyEntrySpec(source,duplicate=false){
+  const row=normalEntry(source),patch={},skipped=[];
+  for(const key of [...BOOLEAN,...ARRAYS,...TEXT,...NULL_TEXT,...NUMERIC]){
+    if(key==='disabled'||!own(row,key))continue;
+    try{Object.assign(patch,entryPatch({[key]:row[key]}));}catch{skipped.push(key);}
+  }
+  if(!own(patch,'content')||!own(patch,'key')||!own(patch,'comment'))throw Error('Source entry is missing essential copy fields');
+  if(duplicate)patch.comment=(patch.comment.trim()||'Untitled')+' (copy)';
+  patch.disabled=true;
+  if(row.exclude_greeting)skipped.push('exclude_greeting');
+  if(row.extensions&&Object.keys(row.extensions).length)skipped.push('opaque extension metadata');
+  if(row.vectorized)skipped.push('existing vector embeddings');
+  return {patch,skipped};
+}
 export function bookPatch(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid book fields');
   const out={};
@@ -139,6 +155,14 @@ export async function dispatch(api,userId,command,args={}){
       await getBook(args.bookId);const p=entryPatch(args.patch);
       // A new entry starts disabled. Do not activate or index on creation.
       return {id:(await e.create(args.bookId,{...p,disabled:true,constant:false,vectorized:false},userId)).id};
+    }
+    case 'entryCopy': {
+      const row=await getEntry();if(row.revision!==revision(args.revision))throw Error('WORLD_BOOK_ENTRY_CONFLICT');
+      const destination=await getBook(args.destinationBookId);
+      const {patch,skipped}=copyEntrySpec(row,destination.id===row.world_book_id);
+      // New native identity, always disabled, no original extensions or vector index.
+      const created=await e.create(destination.id,patch,userId);
+      return {id:validId(created.id),skipped};
     }
     case 'entryUpdate': {
       const row=await getEntry();if(row.revision!==revision(args.revision))throw Error('WORLD_BOOK_ENTRY_CONFLICT');

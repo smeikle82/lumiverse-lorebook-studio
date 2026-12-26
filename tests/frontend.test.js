@@ -51,7 +51,7 @@ function mount(n,{width=1440,height=900,chat=false}={}){
   const pick=async(id='e1')=>{if(!node(id)){const bookId=n.entries.get(id).world_book_id;if(bookId==='b1')await click(summary('▱ Campaign'));await click(summary(n.books.get(bookId).name));await until(()=>node(id),'entry loaded');}await click(node(id));await until(()=>field('Entry content'),'editor mounted');};
   return {root,dom,ctx,chatHarness,modals,confirmations,confirm:v=>confirmed=v,teardown,all,find,button,field,summary,node,cls,text,click,edit,open,pick};
 }
-const mutating=n=>n.calls.filter(x=>/^(entry|book)(Create|Update|Delete)$/.test(x.command));
+const mutating=n=>n.calls.filter(x=>/^(entry|book)(Create|Update|Delete|Copy)$/.test(x.command));
 const saved=(n,id,value)=>until(()=>n.entries.get(id)?.content===value,'native content '+id);
 async function scenario(fn,opts){const n=native(),h=mount(n,opts);try{await h.open();await fn(n,h);}finally{h.teardown();await sleep(5);}}
 test('launch, lazy tree, focus and inspector toggle without replacing editor or native writes',()=>scenario(async(n,h)=>{
@@ -86,7 +86,7 @@ test('book and entry CRUD, cancel confirmation and verified cascade',()=>scenari
   await h.click(h.button('+ Book'));h.edit(h.field('Name'),'Disposable');h.edit(h.field('Description'),'Fixture');h.edit(h.field('Folder (blank = unfiled)'),'Tests');await h.click(h.button('Create'));await until(()=>h.field('Book actions: Disposable'),'book row');const b=[...n.books.values()].find(x=>x.name==='Disposable');assert.equal(b.folder,'Tests');
   await h.click(h.field('Book actions: Disposable'));await h.click(h.button('Edit book'));h.edit(h.field('Name'),'Renamed');await h.click(h.button('Save book'));await until(()=>n.books.get(b.id).name==='Renamed','book renamed');
   await until(()=>h.field('Book actions: Renamed'),'renamed row');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('New entry'));await until(()=>h.field('Entry content'),'new entry editor');const e=n.records(b.id)[0];assert.equal(e.disabled,true);assert.equal(e.comment,'');assert.equal(h.dom.document.activeElement,h.field('Entry title'));
-  h.confirm(false);await h.click(h.button('Delete entry'));assert.ok(n.entries.has(e.id));h.confirm(true);await h.click(h.button('Delete entry'));await until(()=>!n.entries.has(e.id),'entry deleted');await until(()=>!h.field('Entry content'),'empty editor');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('Delete book'));await until(()=>!n.books.has(b.id),'book deleted');
+  h.confirm(false);await h.click(h.field('Entry actions: Untitled'));await h.click(h.button('Delete entry'));assert.ok(n.entries.has(e.id));h.confirm(true);await h.click(h.field('Entry actions: Untitled'));await h.click(h.button('Delete entry'));await until(()=>!n.entries.has(e.id),'entry deleted');await until(()=>!h.field('Entry content'),'empty editor');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('Delete book'));await until(()=>!n.books.has(b.id),'book deleted');
 }));
 test('incomplete list never replaces verified cache or marks a record deleted',()=>scenario(async(n,h)=>{
   await h.pick();n.countOverride.set('b1',999);await h.click(h.button('Refresh'));await until(()=>h.text().includes('Native list changed or is incomplete'),'incomplete list warning');assert.equal(h.field('Entry content').value,'Original city');assert.ok(h.node('e1'));assert.equal(mutating(n).length,0);
@@ -188,3 +188,35 @@ test('chat shortcut follows latest message, virtualized remounts and chat change
     c.update({mounted:false,chatId:null},null);assert.equal(c.injections.size,0);assert.equal(h.button('Lorebook Studio'),undefined);assert.ok(h.button('Open workspace'));
   }finally{h.teardown();await sleep(5);}
 });
+
+test('entry menu duplicates and copies exactly supported fields, leaves active editor and source untouched',()=>scenario(async(n,h)=>{
+  Object.assign(n.entries.get('e2'),{constant:true,vectorized:true,folder:'Existing',key:['alpha'],keysecondary:['beta'],tags:['tag'],content:'  Road lore\n',exclude_greeting:true});
+  await h.pick();const editor=h.field('Entry content'),source=copy(n.entries.get('e2'));
+  assert.equal(h.button('Delete entry'),undefined);h.node('e2').parentNode.dispatch('contextmenu');
+  assert.equal(h.cls('book-menu').getAttribute('aria-label'),'Entry actions for Road');
+  h.cls('book-menu').dispatch('keydown',{key:'Escape'});assert.equal(h.dom.document.activeElement,h.field('Entry actions: Road'));
+  await h.click(h.field('Entry actions: Road'));await h.click(h.button('Duplicate entry'));
+  await until(()=>h.text().includes('Disabled copy created'),'duplicate verified');
+  const dupe=n.records('b1').find(e=>e.comment==='Road (copy)');assert.ok(dupe);assert.equal(dupe.disabled,true);assert.equal(dupe.constant,true);assert.equal(dupe.vectorized,true);assert.equal(dupe.folder,'Existing');assert.notEqual(dupe.uid,source.uid);
+  assert.deepEqual(dupe.key,source.key);assert.deepEqual(dupe.keysecondary,source.keysecondary);assert.deepEqual(dupe.tags,source.tags);assert.equal(dupe.content,source.content);assert.deepEqual(n.entries.get('e2'),source);assert.equal(h.field('Entry content'),editor);
+  await h.click(h.field('Entry actions: Road'));await h.click(h.button('Copy to lorebook…'));assert.equal(h.field('Destination lorebook').value,'b2');
+  await h.click(h.button('Copy entry'));await until(()=>n.records('b2').some(e=>e.comment==='Road'),'cross book copy');
+  await until(()=>h.text().includes('Disabled copy created in Bestiary'),'cross book verification');
+  assert.deepEqual(n.entries.get('e2'),source);assert.equal(h.field('Entry content'),editor);assert.ok(h.text().includes('opaque extension metadata'));assert.ok(h.text().includes('existing vector embeddings'));
+  assert.equal(mutating(n).filter(c=>c.command==='entryDelete').length,0);
+}));
+test('move within folder retains native identity and context menu deletion of another entry preserves editor',()=>scenario(async(n,h)=>{
+  await h.pick();const editor=h.field('Entry content'),source=copy(n.entries.get('e2'));
+  await h.click(h.field('Entry actions: Road'));await h.click(h.button('Move to folder…'));h.edit(h.field('Destination folder'),'new','change');h.edit(h.field('New folder name'),'Travel');await h.click(h.button('Move entry'));
+  await until(()=>h.text().includes('Entry moved to Travel'),'verified move');assert.equal(n.entries.get('e2').folder,'Travel');assert.equal(n.entries.get('e2').uid,source.uid);assert.equal(n.entries.get('e2').world_book_id,source.world_book_id);assert.equal(h.field('Entry content'),editor);assert.deepEqual(mutating(n).at(-1).args.patch,{folder:'Travel'});
+  await h.click(h.field('Entry actions: Road'));h.confirm(false);await h.click(h.button('Delete entry'));assert.ok(n.entries.has('e2'));
+  await h.click(h.field('Entry actions: Road'));h.confirm(true);await h.click(h.button('Delete entry'));await until(()=>!n.entries.has('e2'),'deleted');assert.equal(h.field('Entry content'),editor);
+}));
+test('copy rejects dirty source and stale source revision; failed verification never deletes original',()=>scenario(async(n,h)=>{
+  await h.pick();h.edit(h.field('Entry content'),'dirty source');await h.click(h.field('Entry actions: City'));await h.click(h.button('Duplicate entry'));assert.ok(h.text().includes('Save or resolve'));assert.equal(mutating(n).length,0);
+  await h.click(h.button('Save'));await saved(n,'e1','dirty source');await until(()=>h.text().includes('Saved'),'saved');
+  await h.click(h.field('Entry actions: City'));await h.click(h.button('Copy to lorebook…'));n.external('e1',{comment:'External rename'});await sleep(350);
+  await h.click(h.button('Copy entry'));await until(()=>h.text().includes('Entry changed'),'stale rejection');assert.equal(n.records('b2').length,1);
+  h.modals.at(-1).dismiss();const orig=n.api.world_books.entries.create;n.api.world_books.entries.create=async(id,p,u)=>orig(id,{...p,content:'mismatch'},u);
+  await h.click(h.field('Entry actions: External rename'));await h.click(h.button('Duplicate entry'));await until(()=>h.text().includes('fields failed verification'),'mismatch warning');assert.ok(n.entries.has('e1'));assert.equal(n.entries.get('e1').content,'dirty source');assert.equal(n.records('b1').length,3);assert.equal(mutating(n).filter(c=>c.command==='entryDelete').length,0);
+}));

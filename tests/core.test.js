@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Draft,entryPatch,bookPatch,checkList,matches,tokenResult,activation,normalEntry} from '../dist/frontend.js';
+import {Draft,entryPatch,bookPatch,checkList,matches,tokenResult,activation,normalEntry,copyEntrySpec} from '../dist/frontend.js';
 import {dispatch} from '../dist/backend.js';
 const row=(p={})=>({id:'e1',world_book_id:'b1',uid:'uid1',revision:1,content:'original',comment:'Title',folder:'',tags:[],disabled:0,constant:1,vectorized:1,extensions:{other:{keep:true}},...p});
 test('sparse edits preserve unknown data, combined mode, whitespace and numeric booleans',()=>{
@@ -71,3 +71,12 @@ test('create entry is disabled even if input says otherwise',async()=>{const {ap
 test('destructive operations refuse stale confirmation snapshots',async()=>{const {api,calls}=mock();await assert.rejects(dispatch(api,'alice','bookDelete',{bookId:'b1',updatedAt:9,count:1,entries:[{id:'e1',revision:0}]}));await assert.rejects(dispatch(api,'alice','entryDelete',{bookId:'b1',entryId:'e1',revision:0}));assert.equal(calls.length,0);await dispatch(api,'alice','bookDelete',{bookId:'b1',updatedAt:9,count:1,entries:[{id:'e1',revision:1}]});assert.deepEqual(calls,[['bookDelete','b1','alice']]);});
 test('read commands/token count do not mutate native data',async()=>{const {api,calls}=mock();assert.equal(await dispatch(api,'alice','count'),1);assert.equal((await dispatch(api,'alice','tokens',{text:'abc',model:'model'})).count,7);assert.deepEqual(calls,[]);await assert.rejects(dispatch(api,'alice','arbitrary'));await assert.rejects(dispatch(api,null,'count'));});
 test('scoped recovery persists only draft fields and can be explicitly discarded',async()=>{const {api,storage}=mock();const args={recoveryId:'record1',bookId:'b1',entryId:'e1',revision:1,patch:{content:'draft'}};await dispatch(api,'alice','recoveryWrite',args);await assert.rejects(dispatch(api,'alice','recoveryWrite',{...args,recoveryId:'../bad'}));assert.deepEqual((await dispatch(api,'alice','recoveryList'))[0].patch,{content:'draft'});await dispatch(api,'alice','recoveryDelete',args);assert.equal(storage.size,0);});
+
+test('copy spec preserves supported activation and field values, disables copy and excludes identity and opaque data',()=>{
+  const {patch,skipped}=copyEntrySpec(row({key:['x'],keysecondary:['y'],exclude_greeting:true,position:5,scan_depth:null}),true);
+  assert.equal(patch.comment,'Title (copy)');assert.equal(patch.disabled,true);assert.equal(patch.constant,true);assert.equal(patch.vectorized,true);assert.deepEqual(patch.key,['x']);assert.equal(patch.scan_depth,null);assert.equal('uid' in patch,false);assert.equal('extensions' in patch,false);assert.equal('position' in patch,false);assert.ok(skipped.includes('position'));assert.ok(skipped.includes('exclude_greeting'));
+});
+test('entryCopy backend rejects foreign destinations and stale source revisions before mutation',async()=>{
+  const {api,calls}=mock();const args={bookId:'b1',entryId:'e1',revision:1,destinationBookId:'not-owned'};
+  await assert.rejects(dispatch(api,'alice','entryCopy',args));await assert.rejects(dispatch(api,'alice','entryCopy',{...args,destinationBookId:'b1',revision:0}),/CONFLICT/);assert.equal(calls.length,0);
+});

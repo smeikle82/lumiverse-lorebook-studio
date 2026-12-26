@@ -1,6 +1,6 @@
 # Lorebook Studio
 
-A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 development preview 0.1.4 — chat shortcut on dev; not yet a full replacement for the native editor.**
+A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 development preview 0.1.5 — entry actions on dev; not yet a full replacement for the native editor.**
 
 ## Install
 
@@ -18,6 +18,7 @@ The manifest and dependency-free build files are committed. No local build is ne
 - Single lazy-loading tree organized by native book and entry folder labels; all-library search (names, text, keywords, folder and tags), enabled/disabled and activation filters.
 - Large plain-text editor, compact title/status/strategy/keywords, independently scrolling collapsible inspector and navigation, focus mode and resizable panes.
 - Book management lives in the book row’s three-dot menu (also accessible by right-click), without replacing the current entry editor. Native book and entry CRUD; new entries open immediately as Untitled, with blank title, content and keywords, and deliberately start disabled. Book folder assignment follows creation and is independently verified. Destructive actions require explicit confirmation.
+- Entry right-click and hover three-dot menus: duplicate in the current book, copy to another book, move within the current book’s folders, and confirmed delete. Copies use new native IDs, remain disabled, retain supported entry fields and report omissions or read-back mismatches; opaque extension metadata, existing vector embeddings and unsupported fields are not cloned. No copy-delete move between books.
 - Sparse revision-conditioned entry updates after a 600 ms pause, explicit Save / Ctrl+S, independent native read-back, conflict review, and preserved edits during requests. No mutation on selection.
 - Native backend token count with an explicit editable tokenizer model ID (default gpt-4o-mini, not inferred from the active connection). Unknown counts are not faked.
 - Native world-book events and explicit Refresh; on reopen refresh cached and draft books. Account-scoped pane widths/model and best-effort recovery records use Spindle userStorage, not a second lorebook database. Recovery records contain only changed fields and native IDs/revision; restore is an explicit review, never an automatic write. Copy recovery text if storage fails. Do not discard a recovery record while its originating tab is still editing.

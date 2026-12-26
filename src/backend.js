@@ -41,6 +41,14 @@ export async function dispatch(api,userId,command,args={}){
       // A new entry starts disabled. Do not activate or index on creation.
       return {id:(await e.create(args.bookId,{...p,disabled:true,constant:false,vectorized:false},userId)).id};
     }
+    case 'entryCopy': {
+      const row=await getEntry();if(row.revision!==revision(args.revision))throw Error('WORLD_BOOK_ENTRY_CONFLICT');
+      const destination=await getBook(args.destinationBookId);
+      const {patch,skipped}=copyEntrySpec(row,destination.id===row.world_book_id);
+      // New native identity, always disabled, no original extensions or vector index.
+      const created=await e.create(destination.id,patch,userId);
+      return {id:validId(created.id),skipped};
+    }
     case 'entryUpdate': {
       const row=await getEntry();if(row.revision!==revision(args.revision))throw Error('WORLD_BOOK_ENTRY_CONFLICT');
       const patch=entryPatch(args.patch);

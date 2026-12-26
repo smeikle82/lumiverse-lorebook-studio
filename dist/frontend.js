@@ -39,6 +39,22 @@ export function entryPatch(input){
   }
   return out;
 }
+// Copy only native fields that Studio understands. Identity, vector index data,
+// and opaque extension metadata are intentionally never carried across.
+export function copyEntrySpec(source,duplicate=false){
+  const row=normalEntry(source),patch={},skipped=[];
+  for(const key of [...BOOLEAN,...ARRAYS,...TEXT,...NULL_TEXT,...NUMERIC]){
+    if(key==='disabled'||!own(row,key))continue;
+    try{Object.assign(patch,entryPatch({[key]:row[key]}));}catch{skipped.push(key);}
+  }
+  if(!own(patch,'content')||!own(patch,'key')||!own(patch,'comment'))throw Error('Source entry is missing essential copy fields');
+  if(duplicate)patch.comment=(patch.comment.trim()||'Untitled')+' (copy)';
+  patch.disabled=true;
+  if(row.exclude_greeting)skipped.push('exclude_greeting');
+  if(row.extensions&&Object.keys(row.extensions).length)skipped.push('opaque extension metadata');
+  if(row.vectorized)skipped.push('existing vector embeddings');
+  return {patch,skipped};
+}
 export function bookPatch(input){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Invalid book fields');
   const out={};
@@ -101,6 +117,7 @@ const CSS=`
 .lbs{--bg:var(--lumiverse-bg, #181a20);--text:var(--lumiverse-text,#e9e9f0);--dim:var(--lumiverse-text-dim,#9ca0b0);--line:var(--lumiverse-border,#555666);--fill:var(--lumiverse-fill-subtle,#ffffff08);--accent:var(--lumiverse-accent,#8f80e9);color:var(--text);font:inherit;display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 128px);min-height:250px;min-width:0;overflow:hidden}
 .lbs *{box-sizing:border-box}.lbs button,.lbs input,.lbs textarea,.lbs select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:7px;background:var(--fill);padding:7px 9px;min-width:0}.lbs button{cursor:pointer;white-space:nowrap}.lbs button:hover:not(:disabled),.lbs button[aria-pressed=true]{border-color:var(--accent);background:var(--fill)}.lbs button:disabled{opacity:.44;cursor:not-allowed}.lbs :focus-visible{outline:2px solid var(--accent);outline-offset:1px}.lbs select option{background:var(--bg);color:var(--text)}.lbs .bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.lbs .spacer{flex:1}.lbs .dim{color:var(--dim);font-size:.82em}.lbs .strong{font-weight:650}.lbs .danger{color:#f28c8c}.lbs .primary{border-color:var(--accent);font-weight:650}.lbs .workspace{display:flex;min-height:0;flex:1;overflow:hidden;border:1px solid var(--line);border-radius:10px}.lbs .library,.lbs .inspector{flex:none;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:var(--fill)}.lbs .library{border-right:1px solid var(--line)}.lbs .inspector{border-left:1px solid var(--line)}.lbs .panehead{padding:10px;display:grid;gap:7px;border-bottom:1px solid var(--line)}.lbs .tree,.lbs .sections{overflow:auto;flex:1;min-height:0;padding:8px}.lbs .tree details{padding-left:9px}.lbs summary{cursor:pointer;padding:5px 0;overflow-wrap:anywhere}.lbs .node{display:flex;gap:4px;padding:3px 0;align-items:center}.lbs .node button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;border-color:transparent}.lbs .node button[aria-pressed=true]{border-color:var(--accent);font-weight:650}.lbs .node small{color:var(--dim)}.lbs .editor{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0;padding:12px;gap:8px}.lbs .entryhead{display:grid;gap:7px}.lbs .entryhead input{flex:1}.lbs .entryhead textarea{height:54px;resize:vertical;max-height:100px;width:100%}.lbs .content{flex:1;min-height:0;width:100%;resize:none;line-height:1.65;padding:14px;font-size:15px;background:var(--bg);white-space:pre-wrap;overflow:auto}.lbs .status{min-height:25px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.lbs .conflict{border:1px solid var(--line);padding:8px;border-radius:7px;display:grid;gap:6px;max-height:24vh;overflow:auto}.lbs .conflict pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:12px}.lbs .field{display:grid;gap:4px;margin:8px 0}.lbs .field>span{font-size:.83em;color:var(--dim)}.lbs .field.check{display:flex;align-items:center;gap:8px}.lbs .field textarea{resize:vertical;min-height:52px}.lbs .sections details{border-bottom:1px solid var(--line);padding:4px 4px 10px}.lbs .sections pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px}.lbs .resize{width:7px;flex:none;cursor:col-resize;touch-action:none;background:transparent}.lbs .resize:hover{background:var(--accent)}.lbs.focus-mode .entryhead>.field,.lbs.focus-mode .entryhead>details{display:none}.lbs [hidden]{display:none!important}.lbs .placeholder{margin:auto;max-width:320px;text-align:center;color:var(--dim)}.lbs .notice{font-size:12px;color:var(--dim);min-height:16px;overflow-wrap:anywhere}.lbs .mutedwrap{white-space:normal;overflow-wrap:anywhere}
 .lbs{position:relative}.lbs .book-summary{display:flex;align-items:center;gap:5px;list-style:none;min-width:0}.lbs .book-summary::-webkit-details-marker{display:none}.lbs .book-summary::before{content:'▸';flex:none;color:var(--dim)}.lbs details[open]>.book-summary::before{content:'▾'}.lbs .book-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbs .book-active .book-name{color:var(--text);font-weight:650}.lbs .book-count{color:var(--dim);font-size:.8em}.lbs .book-actions{flex:none;padding:2px 6px;line-height:1.3;border-color:transparent;color:var(--dim)}.lbs .book-actions:hover,.lbs .book-actions[aria-expanded=true]{color:var(--text);border-color:var(--accent)}.lbs .book-menu{position:absolute;z-index:5;min-width:160px;max-width:calc(100% - 8px);padding:5px;display:grid;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0007}.lbs .book-menu button{text-align:left;border-color:transparent;white-space:normal}.lbs .book-menu-title{padding:5px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbs .entry-actions{flex:none;padding:2px 5px;border-color:transparent;color:var(--dim);opacity:0}.lbs .node:hover .entry-actions,.lbs .node:focus-within .entry-actions,.lbs .entry-actions[aria-expanded=true]{opacity:1}.lbs .entry-actions:hover{color:var(--text)}@media(hover:none){.lbs .entry-actions{opacity:1}}
 @media(max-width:1100px){.lbs .workspace{position:relative}.lbs .library,.lbs .inspector{position:absolute;z-index:2;top:0;bottom:0;max-width:90%;background:var(--bg);box-shadow:0 0 16px #0008}.lbs .library{left:0}.lbs .inspector{right:0}.lbs .resize{display:none}.lbs .editor{padding:8px}.lbs .bar button{padding:5px 7px;max-width:100%;white-space:normal}.lbs .status{gap:4px}.lbs .notice{max-height:3.5em;overflow:auto}.lbs .entryhead textarea{height:42px}}
 `;
 // The current host has no ordered message-action slot. Keep our own injection
@@ -169,7 +186,7 @@ export function setup(ctx){
   const pending=new Map(),drafts=new Map(),cache=new Map(),loading=new Map(),expanded=new Set(),unsubs=[];
   let filter='all';let books=[],selectedBook=null,selectedEntry=null,modal=null,ui=null,focus=false,showTree=true,showInspector=false,closed=false,query='',searchGeneration=0,librarySerial=Promise.resolve(),searchTimer,eventTimer,tokenTimer,prefsTimer;
   let prefs={left:300,right:320,model:'gpt-4o-mini'};
-  let bookMenu=null,creatingEntry=false;const bookButtons=new Map();
+  let bookMenu=null,creatingEntry=false,entryActionBusy=false;const bookButtons=new Map(),entryButtons=new Map();
   const eventBooks=new Set();let libraryDirty=false,tokenGeneration=0;
   const rpc=(command,args={})=>new Promise((resolve,reject)=>{
     if(closed)return reject(Error('Studio session ended'));
@@ -287,11 +304,11 @@ export function setup(ctx){
     for(const [id,anchor] of bookButtons)anchor.parentNode.classList.toggle('book-active',id===selectedBook);
   }
   function closeBookMenu(restore=false){
-    if(!bookMenu)return;const {panel,id}=bookMenu;bookMenu=null;panel.remove();
-    const anchor=bookButtons.get(id);anchor?.setAttribute('aria-expanded','false');if(restore&&anchor?.isConnected)anchor.focus({preventScroll:true});
+    if(!bookMenu)return;const {panel,id,kind}=bookMenu;bookMenu=null;panel.remove();
+    const anchor=(kind==='entry'?entryButtons:bookButtons).get(id);anchor?.setAttribute('aria-expanded','false');if(restore&&anchor?.isConnected)anchor.focus({preventScroll:true});
   }
   function positionBookMenu(){
-    if(!bookMenu||!ui)return;const anchor=bookButtons.get(bookMenu.id);
+    if(!bookMenu||!ui)return;const anchor=(bookMenu.kind==='entry'?entryButtons:bookButtons).get(bookMenu.id);
     if(!anchor?.isConnected||ui.library.hidden){closeBookMenu();return;}
     const a=anchor.getBoundingClientRect(),f=ui.frame.getBoundingClientRect(),p=bookMenu.panel.getBoundingClientRect();
     const t=ui.tree.getBoundingClientRect();if(!a.width||!a.height||a.bottom<=t.top||a.top>=t.bottom){closeBookMenu();return;}
@@ -301,14 +318,23 @@ export function setup(ctx){
     bookMenu.panel.style.top=Math.max(4,Math.min(f.height-h-4,a.bottom-f.top+3))+'px';
   }
   function openBookMenu(b){
-    if(!ui)return;if(bookMenu?.id===b.id){closeBookMenu(true);return;}closeBookMenu();
-    const panel=el('div',undefined,ui.frame,'book-menu');panel.setAttribute('role','menu');panel.setAttribute('aria-label','Book actions for '+b.name);
-    el('div',b.name,panel,'dim book-menu-title');
-    const items=[['Edit book',bookForm],['New entry',createEntry],['Delete book',deleteBook]].map(([label,action])=>{
-      const item=button(panel,label,()=>{const current=books.find(x=>x.id===b.id);closeBookMenu(true);if(!current)throw Error('Book no longer available. Refresh the library.');return action(current);},label==='Delete book'?'danger':undefined);
+    openActions('book',b.id,b.name,[['Edit book',bookForm],['New entry',createEntry],['Delete book',deleteBook]],()=>{const current=books.find(x=>x.id===b.id);if(!current)throw Error('Book no longer available. Refresh the library.');return current;});
+  }
+  function openEntryMenu(e){
+    openActions('entry',e.id,e.comment?.trim()||'Untitled',[
+      ['Duplicate entry',d=>copyEntry(d,d.base.world_book_id)],
+      ['Copy to lorebook…',copyForm],['Move to folder…',folderForm],['Delete entry',deleteEntry]
+    ],()=>actionDraft(e));
+  }
+  function openActions(kind,id,name,actions,resolve){
+    if(!ui)return;if(bookMenu?.id===id&&bookMenu.kind===kind){closeBookMenu(true);return;}closeBookMenu();
+    const panel=el('div',undefined,ui.frame,'book-menu');panel.setAttribute('role','menu');panel.setAttribute('aria-label',(kind==='book'?'Book':'Entry')+' actions for '+name);
+    el('div',name,panel,'dim book-menu-title');
+    const items=actions.map(([label,action])=>{
+      const item=button(panel,label,()=>{closeBookMenu(true);return action(resolve());},label.startsWith('Delete')?'danger':undefined);
       item.setAttribute('role','menuitem');if(label==='New entry')item.disabled=creatingEntry;return item;
     });
-    bookMenu={id:b.id,panel,createItem:items[1]};positionBookMenu();if(!bookMenu)return;items[0].focus({preventScroll:true});
+    bookMenu={kind,id,panel,createItem:kind==='book'?items[1]:null};positionBookMenu();if(!bookMenu)return;items[0].focus({preventScroll:true});
     panel.addEventListener('keydown',e=>{const idx=items.indexOf(document.activeElement);let target;
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeBookMenu(true);return;}
       if(e.key==='ArrowDown')target=items[(idx+1)%items.length];else if(e.key==='ArrowUp')target=items[(idx+items.length-1)%items.length];else if(e.key==='Home')target=items[0];else if(e.key==='End')target=items.at(-1);
@@ -348,7 +374,7 @@ export function setup(ctx){
   function open(){
     if(closed||modal)return;
     if(!ctx.ui.showModal)throw Error('Host modal placement unavailable');
-    modal=ctx.ui.showModal({title:'Lorebook Studio · Development 0.1.4',width:Math.max(280,window.innerWidth-24),maxHeight:Math.max(360,window.innerHeight-24),persistent:true});
+    modal=ctx.ui.showModal({title:'Lorebook Studio · Development 0.1.5',width:Math.max(280,window.innerWidth-24),maxHeight:Math.max(360,window.innerHeight-24),persistent:true});
     const frame=el('section',undefined,modal.root,'lbs');el('style',CSS,frame);
     const toolbar=el('div',undefined,frame,'bar');
     const treeBtn=button(toolbar,'Library',()=>togglePane('left'));
@@ -376,9 +402,9 @@ export function setup(ctx){
     ui={frame,treeBtn,focus:focusBtn,settings,notice,library,tree,leftHandle,editor,rightHandle,inspector,sections,result,newEntry,search,filterSelect};
     search.addEventListener('input',()=>{query=search.value;searchGeneration++;clearTimeout(searchTimer);searchTimer=setTimeout(()=>void searchAll().catch(report),350);renderTree();});
     frame.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void save(selected(),true);}});
-    frame.addEventListener('pointerdown',e=>{if(bookMenu&&!bookMenu.panel.contains(e.target)&&!bookButtons.get(bookMenu.id)?.contains(e.target))closeBookMenu();});
+    frame.addEventListener('pointerdown',e=>{if(bookMenu&&!bookMenu.panel.contains(e.target)&&!(bookMenu.kind==='entry'?entryButtons:bookButtons).get(bookMenu.id)?.contains(e.target))closeBookMenu();});
     tree.addEventListener('scroll',positionBookMenu);
-    modal.onDismiss(()=>{closeBookMenu();bookButtons.clear();for(const d of drafts.values())if(d.dirty&&!d.pending&&!['Conflict','Deleted','Error'].includes(d.status))void save(d);modal=null;ui=null;drawerStatus.textContent=dirtyCount()?'Workspace closed. Drafts retained in this session; reopen to resolve.':'Workspace closed.';});
+    modal.onDismiss(()=>{closeBookMenu();bookButtons.clear();entryButtons.clear();for(const d of drafts.values())if(d.dirty&&!d.pending&&!['Conflict','Deleted','Error'].includes(d.status))void save(d);modal=null;ui=null;drawerStatus.textContent=dirtyCount()?'Workspace closed. Drafts retained in this session; reopen to resolve.':'Workspace closed.';});
     layout();renderTree();renderEntry();refresh().catch(report);
   }
   const dirtyCount=()=>[...drafts.values()].filter(d=>d.dirty||d.pending).length;
@@ -401,7 +427,7 @@ export function setup(ctx){
   }
   function renderTree(){
     if(!ui)return;
-    const {tree}=ui;const scroll=tree.scrollTop;const focused=document.activeElement?.dataset?.node;const focusedBook=document.activeElement?.dataset?.bookAction;bookButtons.clear();tree.replaceChildren();
+    const {tree}=ui;const scroll=tree.scrollTop;const focused=document.activeElement?.dataset?.node;const focusedBook=document.activeElement?.dataset?.bookAction;const focusedEntry=document.activeElement?.dataset?.entryAction;bookButtons.clear();entryButtons.clear();tree.replaceChildren();
     if(!books.length)el('p','No books loaded. Refresh or create a book.',tree,'dim');
     const folders=new Map();for(const b of books){const folder=b.folder||'';if(!folders.has(folder))folders.set(folder,[]);folders.get(folder).push(b);}
     for(const [folder,items] of [...folders].sort(([a],[b])=>a.localeCompare(b))){
@@ -422,14 +448,19 @@ export function setup(ctx){
         const entryFolders=new Map();for(const raw of rows){const e=drafts.get(raw.id)?.value??raw;if(!matches(b,e,query)||(filter==='enabled'&&e.disabled)||(filter==='disabled'&&!e.disabled)||(filter==='constant'&&!e.constant)||(filter==='vector'&&!e.vectorized)||(filter==='trigger'&&(e.constant||e.vectorized)))continue;const f=e.folder||'';if(!entryFolders.has(f))entryFolders.set(f,[]);entryFolders.get(f).push(e);}
         for(const [f,entries] of [...entryFolders].sort(([a],[b])=>a.localeCompare(b))){
           const target=f?group(details,'ef:'+b.id+':'+f,'▱ '+f):details;
-          for(const e of entries){const line=el('div',undefined,target,'node');const label=(e.comment?.trim()||'Untitled')+' · '+activation(e);const p=button(line,label,()=>selectEntry(e));p.title=label;p.dataset.node=e.id;p.setAttribute('aria-pressed',String(selectedEntry===e.id));const toggle=button(line,e.disabled?'Off':'On',()=>{if(!drafts.has(e.id))drafts.set(e.id,new Draft(e));const d=drafts.get(e.id);edit(d,'disabled',!d.value.disabled);if(d===selected()&&ui?.enabled)ui.enabled.value=String(!!d.value.disabled);});toggle.title='Toggle entry enabled state';toggle.setAttribute('aria-label','Toggle '+(e.comment||'entry'));toggle.disabled=!own(e,'disabled')||!Number.isSafeInteger(e.revision);}
+          for(const e of entries){const line=el('div',undefined,target,'node');const label=(e.comment?.trim()||'Untitled')+' · '+activation(e);const p=button(line,label,()=>selectEntry(e));p.title=label;p.dataset.node=e.id;p.setAttribute('aria-pressed',String(selectedEntry===e.id));const toggle=button(line,e.disabled?'Off':'On',()=>{if(!drafts.has(e.id))drafts.set(e.id,new Draft(e));const d=drafts.get(e.id);edit(d,'disabled',!d.value.disabled);if(d===selected()&&ui?.enabled)ui.enabled.value=String(!!d.value.disabled);});toggle.title='Toggle entry enabled state';toggle.setAttribute('aria-label','Toggle '+(e.comment||'entry'));toggle.disabled=!own(e,'disabled')||!Number.isSafeInteger(e.revision);
+            const more=el('button','⋯',line,'entry-actions');more.type='button';more.title='Entry actions: '+(e.comment?.trim()||'Untitled');more.setAttribute('aria-label',more.title);more.setAttribute('aria-haspopup','menu');more.setAttribute('aria-expanded','false');more.dataset.entryAction=e.id;entryButtons.set(e.id,more);
+            more.addEventListener('click',ev=>{ev.stopPropagation();openEntryMenu(e);});
+            more.addEventListener('keydown',ev=>{if(ev.key==='ArrowDown'){ev.preventDefault();ev.stopPropagation();openEntryMenu(e);}});
+            line.addEventListener('contextmenu',ev=>{ev.preventDefault();ev.stopPropagation();openEntryMenu(e);});
+          }
         }
       }
     }
     // Deleted or otherwise unavailable dirty entries remain navigable as drafts.
     const detached=[...drafts.values()].filter(d=>d.dirty&&(d.status==='Deleted'||!books.some(b=>b.id===d.base.world_book_id)));
     if(detached.length){el('strong','Recovery drafts',tree);for(const d of detached)button(tree,d.value.comment||d.base.id,()=>selectEntry(d.value));}
-    tree.scrollTop=scroll;if(focused){const target=[...tree.querySelectorAll('[data-node]')].find(n=>n.dataset.node===focused);target?.focus({preventScroll:true});}if(focusedBook)bookButtons.get(focusedBook)?.focus({preventScroll:true});updateBookContext();positionBookMenu();
+    tree.scrollTop=scroll;if(focused){const target=[...tree.querySelectorAll('[data-node]')].find(n=>n.dataset.node===focused);target?.focus({preventScroll:true});}if(focusedBook)bookButtons.get(focusedBook)?.focus({preventScroll:true});if(focusedEntry)entryButtons.get(focusedEntry)?.focus({preventScroll:true});updateBookContext();positionBookMenu();
   }
   function field(parent,d,key,label,{type='text',options,readonly=false,nullable=false,header=false}={}){
     const v=d.value[key],wrap=el('label',undefined,parent,'field'+(type==='checkbox'?' check':''));el('span',label,wrap);
@@ -466,7 +497,7 @@ export function setup(ctx){
       const empty=el('div',undefined,editor,'placeholder');el('h3','Select a lorebook entry',empty);el('p','Expand a book to read an entry, or use its actions menu to create one.',empty);
       return;
     }
-    const titlebar=el('div',undefined,editor,'bar');ui.breadcrumb=el('span',(b?.name??'Unavailable book')+' / '+(d.value.folder||'Unfiled'),titlebar,'dim');el('div',undefined,titlebar,'spacer');button(titlebar,'Delete entry',()=>deleteEntry(d),'danger');
+    const titlebar=el('div',undefined,editor,'bar');ui.breadcrumb=el('span',(b?.name??'Unavailable book')+' / '+(d.value.folder||'Unfiled'),titlebar,'dim');
     const head=el('div',undefined,editor,'entryhead');const title=el('div',undefined,head,'bar');
     const name=el('input',undefined,title);ui.entryTitle=name;name.value=d.value.comment??'';name.placeholder='Entry title';name.setAttribute('aria-label','Entry title');name.disabled=!own(d.value,'comment')||!Number.isSafeInteger(d.base.revision);name.addEventListener('input',()=>edit(d,'comment',name.value));
     const enabled=el('select',undefined,title);enabled.setAttribute('aria-label','Entry status');for(const [v,t] of [['false','Enabled'],['true','Disabled']]){const o=el('option',t,enabled);o.value=v;}enabled.value=String(!!d.value.disabled);enabled.disabled=!own(d.value,'disabled')||!Number.isSafeInteger(d.base.revision);enabled.addEventListener('change',()=>edit(d,'disabled',enabled.value==='true'));ui.enabled=enabled;
@@ -575,12 +606,70 @@ export function setup(ctx){
     }catch(e){report(Error(String(e?.message??e)+' — Refresh before repeating if the outcome is unknown.'));}
     finally{creatingEntry=false;updateBookContext();}
   }
+  function actionDraft(e){
+    const row=cache.get(e.world_book_id)?.find(x=>x.id===e.id);
+    if(!row)throw Error('Entry no longer available. Refresh the library.');
+    if(!drafts.has(e.id))drafts.set(e.id,new Draft(row));
+    return drafts.get(e.id);
+  }
+  function cleanAction(d,expected=d.base.revision){
+    if(entryActionBusy)throw Error('Another entry action is in progress.');
+    if(d.dirty||d.pending||['Conflict','Deleted','Error'].includes(d.status))throw Error('Save or resolve this draft before managing it.');
+    if(d.base.revision!==expected||!Number.isSafeInteger(expected))throw Error('Entry changed. Reopen its actions menu.');
+  }
+  async function copyEntry(d,destinationId,expected=d.base.revision){
+    cleanAction(d,expected);
+    const destination=books.find(b=>b.id===destinationId);if(!destination)throw Error('Destination lorebook unavailable.');
+    const {patch,skipped}=copyEntrySpec(d.base,destinationId===d.base.world_book_id);
+    const sourceId=d.base.id,sourceUid=d.base.uid;
+    entryActionBusy=true;
+    try{
+      const result=await rpc('entryCopy',{bookId:d.base.world_book_id,entryId:sourceId,revision:expected,destinationBookId:destinationId});
+      const rows=await refreshBook(destinationId),copy=rows.find(x=>x.id===result.id);
+      if(!copy||copy.id===sourceId||typeof copy.uid!=='string'||!copy.uid||copy.uid===sourceUid)throw Error('Copy identity or read-back could not be verified.');
+      const mismatches=Object.entries(patch).filter(([k,v])=>!same(copy[k],v)).map(([k])=>k);
+      if(mismatches.length)throw Error('Copy created, but fields failed verification: '+mismatches.join(', ')+'. Original untouched.');
+      expanded.add('b:'+destinationId);if(destination.folder)expanded.add('bf:'+destination.folder);if(copy.folder)expanded.add('ef:'+destinationId+':'+copy.folder);
+      renderTree();
+      const omissions=[...new Set([...skipped,...(result.skipped??[])])];
+      note('Disabled copy created in '+destination.name+'. Original untouched.'+(omissions.length?' Not copied: '+omissions.join(', ')+'.':''));
+    }catch(e){throw Error(String(e?.message??e)+' — Refresh before repeating if the outcome is unknown.');}finally{entryActionBusy=false;}
+  }
+  function copyForm(d){
+    cleanAction(d);const expected=d.base.revision;
+    const targets=books.filter(b=>b.id!==d.base.world_book_id).sort((a,b)=>(a.folder||'').localeCompare(b.folder||'')||a.name.localeCompare(b.name));
+    if(!targets.length)throw Error('Create another lorebook before copying to it.');
+    const m=ctx.ui.showModal({title:'Copy to lorebook',width:460}),form=el('div',undefined,m.root);form.style.cssText='display:grid;gap:10px;padding:8px';
+    el('p','Copy “'+(d.value.comment||'Untitled')+'” as a disabled entry. Original stays unchanged; opaque metadata and vector data are not copied.',form);
+    const pick=el('select',undefined,form);pick.setAttribute('aria-label','Destination lorebook');for(const b of targets){const o=el('option',(b.folder?b.folder+' / ':'')+b.name,pick);o.value=b.id;}pick.value=targets[0].id;
+    const feedback=el('div','',form);const submit=button(form,'Copy entry',async()=>{submit.disabled=true;try{await copyEntry(d,pick.value,expected);m.dismiss();}catch(e){feedback.textContent=String(e?.message??e);}});button(form,'Cancel',()=>m.dismiss());
+  }
+  function folderForm(d){
+    cleanAction(d);const expected=d.base.revision,bookId=d.base.world_book_id;
+    const folders=[...new Set(['',...(cache.get(bookId)??[]).map(e=>e.folder||'')])].sort();
+    const m=ctx.ui.showModal({title:'Move to folder',width:460}),form=el('div',undefined,m.root);form.style.cssText='display:grid;gap:10px;padding:8px';
+    el('p','Move “'+(d.value.comment||'Untitled')+'” within its current lorebook.',form);
+    const pick=el('select',undefined,form);pick.setAttribute('aria-label','Destination folder');
+    folders.forEach((f,i)=>{const o=el('option',f||'Unfiled',pick);o.value=String(i);});const other=el('option','New folder…',pick);other.value='new';pick.value=String(folders.indexOf(d.value.folder||''));
+    const name=el('input',undefined,form);name.placeholder='New folder name';name.setAttribute('aria-label','New folder name');name.hidden=true;name.style.width='100%';pick.addEventListener('change',()=>{name.hidden=pick.value!=='new';});
+    const feedback=el('div','',form);const submit=button(form,'Move entry',async()=>{
+      submit.disabled=true;try{
+        cleanAction(d,expected);const folder=pick.value==='new'?name.value.trim():folders[Number(pick.value)];if(folder===undefined||(pick.value==='new'&&!folder))throw Error('Choose or enter a folder.');
+        if(folder===(d.value.folder||'')){m.dismiss();return;}
+        entryActionBusy=true;try{if(folder)expanded.add('ef:'+bookId+':'+folder);edit(d,'folder',folder);await save(d,true);
+          if(d.status!=='Saved'||d.base.folder!==folder)throw Error('Folder move not verified. Review the draft or refresh before retrying.');
+          m.dismiss();note('Entry moved to '+(folder||'Unfiled')+'.');
+        }finally{entryActionBusy=false;}
+      }catch(e){feedback.textContent=String(e?.message??e);submit.disabled=false;}
+    });button(form,'Cancel',()=>m.dismiss());
+  }
   async function deleteEntry(d){
-    if(d.dirty||d.pending)throw Error('Save or resolve this draft before deleting.');
+    cleanAction(d);
     const expected=d.base.revision;
     if(!(await ctx.ui.showConfirm({title:'Delete entry?',message:'Permanently delete '+(d.value.comment||'this entry')+'? Native delete does not provide an atomic revision condition through Spindle.',variant:'danger',confirmLabel:'Delete entry'})).confirmed)return;
-    if(d.dirty||d.pending||d.base.revision!==expected)throw Error('Entry changed while confirming; review before deleting.');
-    await rpc('entryDelete',{bookId:d.base.world_book_id,entryId:d.base.id,revision:expected});const rows=await refreshBook(d.base.world_book_id);if(rows.some(x=>x.id===d.base.id))throw Error('Deletion not verified');drafts.delete(d.base.id);if(selectedEntry===d.base.id)selectedEntry=null;renderEntry();renderTree();
+    cleanAction(d,expected);entryActionBusy=true;try{
+    await rpc('entryDelete',{bookId:d.base.world_book_id,entryId:d.base.id,revision:expected});const rows=await refreshBook(d.base.world_book_id);if(rows.some(x=>x.id===d.base.id))throw Error('Deletion not verified');drafts.delete(d.base.id);if(selectedEntry===d.base.id){selectedEntry=null;renderEntry();}renderTree();
+    }finally{entryActionBusy=false;}
   }
   async function deleteBook(b){
     if([...drafts.values()].some(d=>d.base.world_book_id===b.id&&(d.dirty||d.pending)))throw Error('Resolve all drafts in this book before deleting.');
