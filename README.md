@@ -1,6 +1,6 @@
 # Lorebook Studio
 
-A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Development preview 0.1.1 — Stage 1, not a replacement for the native editor yet.**
+A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Development preview 0.1.2 — Stage 1, not a replacement for the native editor yet.**
 
 ## Install for live testing
 
@@ -17,7 +17,7 @@ The manifest and dependency-free build files are committed. No local build is ne
 
 - Single lazy-loading tree organized by native book and entry folder labels; all-library search (names, text, keywords, folder and tags), enabled/disabled and activation filters.
 - Large plain-text editor, compact title/status/strategy/keywords, independently scrolling collapsible inspector and navigation, focus mode and resizable panes.
-- Native book and entry CRUD; new entries deliberately start disabled. Book folder assignment follows creation and is independently verified. Destructive actions require explicit confirmation.
+- Book management lives in the book row’s three-dot menu (also accessible by right-click), without replacing the current entry editor. Native book and entry CRUD; new entries deliberately start disabled. Book folder assignment follows creation and is independently verified. Destructive actions require explicit confirmation.
 - Sparse revision-conditioned entry updates after a 600 ms pause, explicit Save / Ctrl+S, independent native read-back, conflict review, and preserved edits during requests. No mutation on selection.
 - Native backend token count with an explicit editable tokenizer model ID (default gpt-4o-mini, not inferred from the active connection). Unknown counts are not faked.
 - Native world-book events and explicit Refresh; on reopen refresh cached and draft books. Account-scoped pane widths/model and best-effort recovery records use Spindle userStorage, not a second lorebook database. Recovery records contain only changed fields and native IDs/revision; restore is an explicit review, never an automatic write. Copy recovery text if storage fails. Do not discard a recovery record while its originating tab is still editing.

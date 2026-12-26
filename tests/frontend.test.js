@@ -71,10 +71,10 @@ test('external deletion preserves dirty recovery and never resurrects the entry'
   await h.pick();h.edit(h.field('Entry content'),'deleted locally edited');n.remove('e1');await until(()=>h.text().includes('deleted externally'),'deleted state');await h.click(h.button('Save'));assert.equal(n.entries.has('e1'),false);assert.equal(mutating(n).length,0);await h.click(h.button('Copy / recover draft'));assert.ok(h.all().some(x=>x.tagName==='TEXTAREA'&&x.value.includes('deleted locally edited')));
 }));
 test('book and entry CRUD, cancel confirmation and verified cascade',()=>scenario(async(n,h)=>{
-  await h.click(h.button('+ Book'));h.edit(h.field('Name'),'Disposable');h.edit(h.field('Description'),'Fixture');h.edit(h.field('Folder (blank = unfiled)'),'Tests');await h.click(h.button('Create'));await until(()=>h.button('Edit book'),'book view');const b=[...n.books.values()].find(x=>x.name==='Disposable');assert.equal(b.folder,'Tests');
-  await h.click(h.button('Edit book'));h.edit(h.field('Name'),'Renamed');await h.click(h.button('Save book'));await until(()=>n.books.get(b.id).name==='Renamed','book renamed');
-  await h.click(h.button('New entry'));h.edit(h.field('New entry title'),'Temp entry');await h.click(h.button('Create'));await until(()=>h.field('Entry content'),'new entry editor');const e=n.records(b.id)[0];assert.equal(e.disabled,true);
-  h.confirm(false);await h.click(h.button('Delete entry'));assert.ok(n.entries.has(e.id));h.confirm(true);await h.click(h.button('Delete entry'));await until(()=>!n.entries.has(e.id),'entry deleted');await until(()=>h.button('Delete book'),'book view');await h.click(h.button('Delete book'));await until(()=>!n.books.has(b.id),'book deleted');
+  await h.click(h.button('+ Book'));h.edit(h.field('Name'),'Disposable');h.edit(h.field('Description'),'Fixture');h.edit(h.field('Folder (blank = unfiled)'),'Tests');await h.click(h.button('Create'));await until(()=>h.field('Book actions: Disposable'),'book row');const b=[...n.books.values()].find(x=>x.name==='Disposable');assert.equal(b.folder,'Tests');
+  await h.click(h.field('Book actions: Disposable'));await h.click(h.button('Edit book'));h.edit(h.field('Name'),'Renamed');await h.click(h.button('Save book'));await until(()=>n.books.get(b.id).name==='Renamed','book renamed');
+  await until(()=>h.field('Book actions: Renamed'),'renamed row');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('New entry'));h.edit(h.field('New entry title'),'Temp entry');await h.click(h.button('Create'));await until(()=>h.field('Entry content'),'new entry editor');const e=n.records(b.id)[0];assert.equal(e.disabled,true);
+  h.confirm(false);await h.click(h.button('Delete entry'));assert.ok(n.entries.has(e.id));h.confirm(true);await h.click(h.button('Delete entry'));await until(()=>!n.entries.has(e.id),'entry deleted');await until(()=>!h.field('Entry content'),'empty editor');await h.click(h.field('Book actions: Renamed'));await h.click(h.button('Delete book'));await until(()=>!n.books.has(b.id),'book deleted');
 }));
 test('incomplete list never replaces verified cache or marks a record deleted',()=>scenario(async(n,h)=>{
   await h.pick();n.countOverride.set('b1',999);await h.click(h.button('Refresh'));await until(()=>h.text().includes('Native list changed or is incomplete'),'incomplete list warning');assert.equal(h.field('Entry content').value,'Original city');assert.ok(h.node('e1'));assert.equal(mutating(n).length,0);
@@ -119,4 +119,22 @@ test('pane resize persists per account and reopening honors saved width',()=>sce
 }));
 test('network-failed readback can be reconciled without automatically retrying a write',()=>scenario(async(n,h)=>{
   await h.pick();n.countOverride.set('b1',2);let release;n.delay.set('e1',new Promise(r=>release=r));h.edit(h.field('Entry content'),'acknowledged');await h.click(h.button('Save'));await until(()=>mutating(n).length===1,'request waiting');n.countOverride.set('b1',5);release();await saved(n,'e1','acknowledged');await until(()=>h.text().includes('Native list changed or is incomplete'),'read-back failure');assert.equal(mutating(n).length,1);n.countOverride.delete('b1');await h.click(h.button('Refresh'));await until(()=>h.button('Use server'),'authoritative comparison');await h.click(h.button('Use server'));assert.equal(mutating(n).length,1);assert.equal(h.field('Entry content').value,'acknowledged');
+}));
+
+test('book actions target their own book and preserve the active editor',()=>scenario(async(n,h)=>{
+  await h.pick();const content=h.field('Entry content');content.selectionStart=2;content.selectionEnd=5;
+  assert.equal(h.button('Book details'),undefined);assert.equal(h.button('Edit book'),undefined);
+  const other=h.summary('Bestiary');assert.equal(other.parentNode.open,false);
+  await h.click(h.field('Book actions: Bestiary'));assert.equal(other.parentNode.open,false);
+  assert.equal(h.cls('book-menu').getAttribute('role'),'menu');assert.equal(h.field('Book actions: Bestiary').getAttribute('aria-expanded'),'true');
+  h.cls('book-menu').dispatch('keydown',{key:'End'});assert.equal(h.dom.document.activeElement.textContent,'Delete book');
+  h.cls('book-menu').dispatch('keydown',{key:'Escape'});assert.equal(h.cls('book-menu'),undefined);assert.equal(h.dom.document.activeElement,h.field('Book actions: Bestiary'));
+  h.summary('Bestiary').dispatch('contextmenu');await h.click(h.button('Edit book'));assert.equal(h.field('Name').value,'Bestiary');h.edit(h.field('Name'),'Creatures');await h.click(h.button('Save book'));
+  await until(()=>h.field('Book actions: Creatures'),'renamed book');assert.equal(h.field('Entry content'),content);assert.equal(content.selectionStart,2);assert.equal(content.selectionEnd,5);
+  await h.click(h.summary('Creatures'));await until(()=>h.node('e3'),'other book loaded');assert.equal(h.field('Entry content'),content);
+  await h.click(h.field('Book actions: Creatures'));h.confirm(false);await h.click(h.button('Delete book'));await until(()=>h.confirmations.length,'delete confirmation');assert.ok(n.books.has('b2'));assert.equal(h.field('Entry content'),content);
+  await h.click(h.field('Book actions: Creatures'));h.confirm(true);await h.click(h.button('Delete book'));await until(()=>!n.books.has('b2'),'other book deleted');assert.equal(h.field('Entry content'),content);assert.ok(n.entries.has('e1'));
+}));
+test('new entry action targets other book instead of active editor book',()=>scenario(async(n,h)=>{
+  await h.pick();await h.click(h.field('Book actions: Bestiary'));await h.click(h.button('New entry'));h.edit(h.field('New entry title'),'New creature');await h.click(h.button('Create'));await until(()=>h.field('Entry title')?.value==='New creature','new entry selected');assert.equal(n.records('b2').find(e=>e.comment==='New creature').disabled,true);assert.equal(n.records('b1').length,2);
 }));

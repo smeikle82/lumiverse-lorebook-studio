@@ -19,13 +19,15 @@ export function makeDOM(width=1440,height=900){
     addEventListener(k,fn){if(!this.listeners.has(k))this.listeners.set(k,new Set());this.listeners.get(k).add(fn);}
     removeEventListener(k,fn){this.listeners.get(k)?.delete(fn);}
     dispatch(type,props={}){
-      const event={type,target:this,currentTarget:this,preventDefault(){this.defaultPrevented=true;},...props};
+      const event={type,target:this,currentTarget:this,preventDefault(){this.defaultPrevented=true;},stopPropagation(){this.propagationStopped=true;},...props};
       for(const f of [...(this.listeners.get(type)??[])])f(event);
       if(type==='click'&&this.onclick)this.onclick(event);
-      if(type==='click'&&this.tagName==='SUMMARY'&&this.parentNode?.tagName==='DETAILS')this.parentNode.open=!this.parentNode.open;
+      if(!event.defaultPrevented&&type==='click'&&this.tagName==='SUMMARY'&&this.parentNode?.tagName==='DETAILS')this.parentNode.open=!this.parentNode.open;
       return event;
     }
     click(){if(!this.disabled)this.dispatch('click');}
+    contains(n){return n===this||this.descendants().includes(n);}
+    getBoundingClientRect(){return {left:0,top:0,right:200,bottom:30,width:200,height:30};}
     focus(){doc.activeElement=this;}
     select(){this.selectionStart=0;this.selectionEnd=this.value.length;}
     setPointerCapture(){}
