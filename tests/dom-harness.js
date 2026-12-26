@@ -31,6 +31,7 @@ export function makeDOM(width=1440,height=900){
     focus(){doc.activeElement=this;}
     select(){this.selectionStart=0;this.selectionEnd=this.value.length;}
     setPointerCapture(){}
+    querySelector(s){return this.querySelectorAll(s)[0]??null;}
     querySelectorAll(s){return this.descendants().filter(n=>s==='details[open]'?n.tagName==='DETAILS'&&n.open:s==='[data-node]'?n.dataset.node!==undefined:s==='[data-section]'?n.dataset.section!==undefined:s[0]==='.'?n.classList.contains(s.slice(1)):n.tagName===s.toUpperCase());}
     descendants(){return this.children.flatMap(n=>[n,...n.descendants()]);}
   }

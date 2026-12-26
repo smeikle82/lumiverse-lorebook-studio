@@ -38,6 +38,36 @@ with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
         desktop = browser.new_page(viewport={"width": 1440, "height": 900})
         desktop.set_default_timeout(7000)
         desktop.on("pageerror", lambda err: errors.append(str(err)))
+        desktop.goto(url)
+        shortcut = desktop.get_by_role("button", name="Lorebook Studio", exact=True)
+        expect(shortcut).to_be_visible()
+        for resolver, tracker in [(False, False), (True, False), (False, True), (True, True)]:
+            desktop.evaluate("args => window.qa.chat.companions(...args)", [resolver, tracker])
+            first = shortcut.bounding_box()
+            previous = first["x"] + first["width"]
+            for enabled, label in [(resolver, "Resolve Actions"), (tracker, "Regenerate Tracker")]:
+                if enabled:
+                    box = desktop.get_by_role("button", name=label, exact=True).bounding_box()
+                    assert box["x"] >= previous - 1 and abs(box["y"] - first["y"]) < 8, (label, first, box)
+                    previous = box["x"] + box["width"]
+            assert desktop.locator(".qa-body").evaluate("(el) => el.offsetWidth >= el.parentElement.clientWidth - 16")
+        # Reinsert the existing tracker stylesheet after Studio's to verify cascade order.
+        desktop.evaluate("document.head.append(document.querySelector('style:not([data-qa-shortcut-style])'))")
+        assert shortcut.bounding_box()["x"] < desktop.get_by_role("button", name="Resolve Actions").bounding_box()["x"]
+        shortcut.click()
+        expect(desktop.locator(".lbs")).to_be_visible()
+        assert desktop.evaluate("window.qa.chat.state().text") == "unsent message"
+        click_button(desktop, "Close")
+        expect(desktop.locator(".lbs")).to_have_count(0)
+        desktop.evaluate("window.qa.chat.changeChat({}, 'm2')")
+        expect(desktop.locator('[data-message-id="m1"] .lbs-chat-anchor')).to_have_count(0)
+        expect(desktop.locator('[data-message-id="m2"] .lbs-chat-anchor')).to_be_visible()
+        desktop.evaluate("window.qa.chat.changeChat({mounted:false,chatId:null}, null)")
+        expect(shortcut).to_have_count(0)
+        expect(desktop.get_by_role("button", name="Open workspace")).to_be_visible()
+        desktop.evaluate("window.qa.teardown()")
+        expect(desktop.locator("[data-qa-shortcut-style]")).to_have_count(0)
+        print("PASS chat shortcut order, independent operation, launch, migration and teardown")
         launch(desktop)
         content = desktop.get_by_label("Entry content")
         # Book management works on a collapsed book, without taking over the editor.
@@ -131,6 +161,17 @@ with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
         mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         mobile.set_default_timeout(7000)
         mobile.on("pageerror", lambda err: errors.append(str(err)))
+        mobile.goto(url)
+        mobile.evaluate("window.qa.chat.companions(true,true)")
+        mobile_shortcut = mobile.get_by_role("button", name="Lorebook Studio", exact=True)
+        expect(mobile_shortcut).to_be_visible()
+        for label in ["Lorebook Studio", "Resolve Actions", "Regenerate Tracker"]:
+            box = mobile.get_by_role("button", name=label, exact=True).bounding_box()
+            assert box["x"] >= 0 and box["x"] + box["width"] <= 390, (label, box)
+        mobile_shortcut.tap()
+        expect(mobile.locator(".lbs")).to_be_visible()
+        click_button(mobile, "Close")
+        print("PASS chat shortcut mobile wrapping")
         launch(mobile)
         expect(mobile.locator(".lbs .library")).to_be_hidden()
         click_button(mobile, "Settings")

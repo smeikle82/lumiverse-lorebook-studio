@@ -11,6 +11,17 @@ body{margin:0;padding:12px}button,input,textarea,select{font:inherit}
 .host-modal{max-width:100%;max-height:100%;min-width:0;display:flex;flex-direction:column;background:#181a20;border:1px solid #555666;border-radius:12px;padding:12px;box-sizing:border-box}
 .host-title{display:flex;justify-content:space-between;align-items:center;padding:0 0 10px;font-weight:600}
 .host-body{min-height:0;overflow:auto}
+
+.qa-message{max-width:780px;margin:12px auto;padding:8px;background:#22242f;border-radius:8px}
+.qa-body{box-sizing:border-box;min-height:48px;width:100%;padding:8px}
+.lar-anchor,.sst-chat-action{display:flex;justify-content:flex-end;margin:4px 8px 8px}
+.lar-anchor button,.sst-chat-action button{border:1px solid #555666;border-radius:8px;padding:7px 11px;min-height:34px;font-size:12px;white-space:nowrap;color:inherit;background:#25242f}
+/* Existing SimTracker pair rules; the Studio override must win regardless of load order. */
+[data-message-id][data-virtual-index]:has(> [data-spindle-inj-id] > .lar-anchor):has(> [data-spindle-inj-id] > .sst-chat-action){display:flex;flex-flow:row wrap;justify-content:flex-end}
+[data-message-id][data-virtual-index]:has(> [data-spindle-inj-id] > .lar-anchor):has(> [data-spindle-inj-id] > .sst-chat-action)>:not([data-spindle-inj-id]:has(> .lar-anchor,> .sst-chat-action)){flex:0 0 100%;min-width:0}
+[data-message-id][data-virtual-index]:has(> [data-spindle-inj-id] > .lar-anchor):has(> [data-spindle-inj-id] > .sst-chat-action)>[data-spindle-inj-id]:has(> .lar-anchor,> .sst-chat-action){flex:0 1 auto;min-width:0;max-width:100%;align-self:center}
+[data-message-id][data-virtual-index]:has(> [data-spindle-inj-id] > .sst-chat-action)>[data-spindle-inj-id]:has(> .lar-anchor){order:1}
+[data-message-id][data-virtual-index]:has(> [data-spindle-inj-id] > .lar-anchor)>[data-spindle-inj-id]:has(> .sst-chat-action){order:2}
 </style>
 </head>
 <body><aside id="drawer"></aside><script type="module" src="./browser-host.js"></script></body>

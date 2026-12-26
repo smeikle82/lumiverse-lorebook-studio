@@ -1,6 +1,6 @@
 # Lorebook Studio
 
-A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 preview 0.1.3 — approved for the main branch; not yet a full replacement for the native editor.**
+A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Stage 1 development preview 0.1.4 — chat shortcut on dev; not yet a full replacement for the native editor.**
 
 ## Install
 
@@ -11,7 +11,7 @@ Install this repository through Lumiverse's Spindle extension manager:
 - Identifier: `lorebook_studio`
 - Permission: `world_books`
 
-The manifest and dependency-free build files are committed. No local build is needed. The existing API Probe on `test` has a different identifier and can coexist. Use the **Lorebook Studio** drawer tab (or Ctrl+K → Lorebook Studio), then **Open workspace**. The workspace uses the documented system modal placement sized to the viewport, not a patch to Lumiverse's native editor.
+The manifest and dependency-free build files are committed. No local build is needed. The existing API Probe on `test` has a different identifier and can coexist. Use the **Lorebook Studio** shortcut on the latest mounted chat message, or the **Lorebook Studio** drawer tab (or Ctrl+K → Lorebook Studio), then **Open workspace**. The shortcut uses native message injection and requires no additional permissions. It sits to the left of Resolve Actions and Regenerate Tracker when they share the same message row; on older hosts or empty chats, use the drawer. The workspace uses the documented system modal placement sized to the viewport, not a patch to Lumiverse's native editor.
 
 ## Core editor
 

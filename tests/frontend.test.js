@@ -12,7 +12,7 @@ async function until(fn,message='condition',ms=3500){
   assert.fail('Timed out: '+message);
 }
 const copy=structuredClone;
-function mount(n,{width=1440,height=900}={}){
+function mount(n,{width=1440,height=900,chat=false}={}){
   const dom=makeDOM(width,height);globalThis.document=dom.document;globalThis.window=dom.window;
   const root=document.body;const drawer=document.createElement('aside');root.append(drawer);
   const replies=new Set(),modals=[];let confirmed=true;const confirmations=[];
@@ -25,6 +25,18 @@ function mount(n,{width=1440,height=900}={}){
       for(const fn of replies)fn({type:'studio_response',requestId:msg.requestId,...copy(res)});
     })();
   },worldBooks:{list:async()=>copy([...n.books.values()]),entries:async id=>copy(n.records(id))},events:{on:(k,fn)=>{if(!n.handlers.has(k))n.handlers.set(k,new Set());n.handlers.get(k).add(fn);return ()=>n.handlers.get(k).delete(fn);}}};
+  let chatHarness;
+  if(chat){
+    const rows=new Map(),listeners=new Set(),injections=new Set();let state={mounted:true,chatId:'chat-1',text:'unsent draft'},latest='m1',style=null;
+    const row=id=>{const r=document.createElement('div');r.setAttribute('data-message-id',id);root.append(r);rows.set(id,r);return r;};row('m1');
+    const update=(patch,id=latest)=>{state={...state,...patch};latest=id;for(const f of listeners)f(state);};
+    ctx.composer={getState:()=>state,onChange:fn=>{listeners.add(fn);return ()=>listeners.delete(fn);}};
+    ctx.messages={getLatestMessageId:()=>latest};
+    ctx.dom={addStyle:css=>{style=document.createElement('style');style.textContent=css;root.append(style);return ()=>style.remove();},findMessageElement:id=>rows.get(id)?.isConnected?rows.get(id):null,
+      inject:(target,html)=>{assert.ok(html.includes('lbs-chat-anchor'));const wrap=document.createElement('div'),anchor=document.createElement('div'),b=document.createElement('button');anchor.className='lbs-chat-anchor';b.textContent='Lorebook Studio';b.setAttribute('aria-label','Lorebook Studio');anchor.append(b);wrap.append(anchor);target.append(wrap);injections.add(wrap);return wrap;},
+      uninject:wrap=>{wrap.remove();injections.delete(wrap);}};
+    chatHarness={rows,row,update,state:()=>state,listeners,injections,style:()=>style};
+  }
   const teardown=setup(ctx);
   const all=()=>root.descendants();const find=(f)=>all().find(f);
   const button=label=>find(x=>x.tagName==='BUTTON'&&x.textContent===label);
@@ -37,7 +49,7 @@ function mount(n,{width=1440,height=900}={}){
   const edit=(x,value,event='input')=>{assert.ok(x,'edit target exists');x.value=value;x.dispatch(event);};
   const open=async()=>{await click(button('Open workspace'));await until(()=>summary('Atlas'),'library loaded');};
   const pick=async(id='e1')=>{if(!node(id)){const bookId=n.entries.get(id).world_book_id;if(bookId==='b1')await click(summary('▱ Campaign'));await click(summary(n.books.get(bookId).name));await until(()=>node(id),'entry loaded');}await click(node(id));await until(()=>field('Entry content'),'editor mounted');};
-  return {root,dom,ctx,modals,confirmations,confirm:v=>confirmed=v,teardown,all,find,button,field,summary,node,cls,text,click,edit,open,pick};
+  return {root,dom,ctx,chatHarness,modals,confirmations,confirm:v=>confirmed=v,teardown,all,find,button,field,summary,node,cls,text,click,edit,open,pick};
 }
 const mutating=n=>n.calls.filter(x=>/^(entry|book)(Create|Update|Delete)$/.test(x.command));
 const saved=(n,id,value)=>until(()=>n.entries.get(id)?.content===value,'native content '+id);
@@ -158,3 +170,21 @@ test('failed creation does not replace active editor or automatically retry',()=
   assert.equal(h.field('Entry content'),editor);assert.equal(h.button('+ Entry').disabled,false);
   assert.equal(mutating(n).filter(x=>x.command==='entryCreate').length,1);assert.equal(n.records('b1').length,2);
 }));
+
+test('chat shortcut opens existing workspace, preserves composer draft and avoids duplicate modals',async()=>{
+  const n=native(),h=mount(n,{chat:true});try{
+    const c=h.chatHarness;assert.equal(c.injections.size,1);assert.equal(h.button('Lorebook Studio').isConnected,true);
+    await h.click(h.button('Lorebook Studio'));await until(()=>h.summary('Atlas'),'shortcut open');await h.click(h.button('Lorebook Studio'));
+    assert.equal(h.modals.length,1);assert.equal(c.state().text,'unsent draft');assert.equal(mutating(n).length,0);
+    await h.click(h.button('Close'));await until(()=>!h.cls('lbs'),'closed');await h.open();assert.equal(h.modals.length,2);
+  }finally{h.teardown();assert.equal(h.chatHarness.injections.size,0);assert.equal(h.chatHarness.listeners.size,0);assert.equal(h.chatHarness.style().isConnected,false);await sleep(5);}
+});
+test('chat shortcut follows latest message, virtualized remounts and chat changes safely',async()=>{
+  const n=native(),h=mount(n,{chat:true});try{
+    const c=h.chatHarness,old=h.button('Lorebook Studio');c.row('m2');c.update({},'m2');assert.equal(c.injections.size,1);assert.equal(old.isConnected,false);old.click();assert.equal(h.modals.length,0);
+    c.update({},'m3');assert.equal(c.injections.size,0);c.row('m3');await until(()=>h.button('Lorebook Studio'),'delayed mount',2000);
+    const wrapper=[...c.injections][0];c.rows.get('m3').remove();c.update({});assert.equal(c.injections.size,1);h.root.append(c.rows.get('m3'));c.update({});assert.equal([...c.injections][0],wrapper);
+    c.row('m4');c.update({chatId:'chat-2'},'m4');assert.equal(c.injections.size,1);assert.equal(c.rows.get('m4').contains(h.button('Lorebook Studio')),true);
+    c.update({mounted:false,chatId:null},null);assert.equal(c.injections.size,0);assert.equal(h.button('Lorebook Studio'),undefined);assert.ok(h.button('Open workspace'));
+  }finally{h.teardown();await sleep(5);}
+});

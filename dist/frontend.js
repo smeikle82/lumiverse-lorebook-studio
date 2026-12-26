@@ -103,6 +103,62 @@ const CSS=`
 .lbs{position:relative}.lbs .book-summary{display:flex;align-items:center;gap:5px;list-style:none;min-width:0}.lbs .book-summary::-webkit-details-marker{display:none}.lbs .book-summary::before{content:'▸';flex:none;color:var(--dim)}.lbs details[open]>.book-summary::before{content:'▾'}.lbs .book-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lbs .book-active .book-name{color:var(--text);font-weight:650}.lbs .book-count{color:var(--dim);font-size:.8em}.lbs .book-actions{flex:none;padding:2px 6px;line-height:1.3;border-color:transparent;color:var(--dim)}.lbs .book-actions:hover,.lbs .book-actions[aria-expanded=true]{color:var(--text);border-color:var(--accent)}.lbs .book-menu{position:absolute;z-index:5;min-width:160px;max-width:calc(100% - 8px);padding:5px;display:grid;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #0007}.lbs .book-menu button{text-align:left;border-color:transparent;white-space:normal}.lbs .book-menu-title{padding:5px 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:1100px){.lbs .workspace{position:relative}.lbs .library,.lbs .inspector{position:absolute;z-index:2;top:0;bottom:0;max-width:90%;background:var(--bg);box-shadow:0 0 16px #0008}.lbs .library{left:0}.lbs .inspector{right:0}.lbs .resize{display:none}.lbs .editor{padding:8px}.lbs .bar button{padding:5px 7px;max-width:100%;white-space:normal}.lbs .status{gap:4px}.lbs .notice{max-height:3.5em;overflow:auto}.lbs .entryhead textarea{height:42px}}
 `;
+// The current host has no ordered message-action slot. Keep our own injection
+// independent and combine only the known action wrappers on the same message row.
+// The extra own-anchor qualifier intentionally outranks the existing tracker pair rules.
+const CHAT_ACTION_ROW='[data-message-id][data-virtual-index]:has(> [data-spindle-inj-id] > .lbs-chat-anchor):has(> [data-spindle-inj-id] > :is(.lar-anchor,.sst-chat-action)):has(> [data-spindle-inj-id] > .lbs-chat-anchor)';
+const CHAT_ACTION_WRAPPER='[data-spindle-inj-id]:has(> :is(.lbs-chat-anchor,.lar-anchor,.sst-chat-action))';
+const CHAT_SHORTCUT_CSS=`
+.lbs-chat-anchor{display:flex;justify-content:flex-end;margin:4px 4px 8px;min-width:0}
+.lbs-chat-anchor button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;max-width:100%;padding:7px 11px;border:1px solid var(--lumiverse-border,#555666);border-radius:8px;background:var(--lumiverse-fill-subtle,transparent);color:var(--lumiverse-text,inherit);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.lbs-chat-anchor button:hover{background:var(--lumiverse-fill-hover,rgba(128,128,128,.15));border-color:var(--lumiverse-accent,#8f80e9)}
+.lbs-chat-anchor button:focus-visible{outline:2px solid var(--lumiverse-accent,#8f80e9);outline-offset:2px}
+.lbs-chat-anchor svg{flex:none;pointer-events:none}
+${CHAT_ACTION_ROW}{display:flex;flex-flow:row wrap;justify-content:flex-end}
+${CHAT_ACTION_ROW} > :not(${CHAT_ACTION_WRAPPER}){flex:0 0 100%;min-width:0}
+${CHAT_ACTION_ROW} > ${CHAT_ACTION_WRAPPER}{flex:0 1 auto;min-width:0;max-width:100%;align-self:center}
+${CHAT_ACTION_ROW} > [data-spindle-inj-id]:has(> .lbs-chat-anchor){order:1}
+${CHAT_ACTION_ROW} > [data-spindle-inj-id]:has(> .lar-anchor){order:2}
+${CHAT_ACTION_ROW} > [data-spindle-inj-id]:has(> .sst-chat-action){order:3}
+`;
+function setupChatShortcut(ctx,open,report){
+  const dom=ctx.dom,composer=ctx.composer,messages=ctx.messages;
+  if(!dom?.addStyle||!dom.findMessageElement||!dom.inject||!dom.uninject||!composer?.getState||!messages?.getLatestMessageId)return ()=>{};
+  let root=null,chatId=null,messageId=null,disposed=false;
+  const stops=[];let removeStyle;
+  try{removeStyle=dom.addStyle(CHAT_SHORTCUT_CSS);}catch{return ()=>{};}
+  function detach(){
+    const old=root;root=null;chatId=null;messageId=null;
+    if(old)try{dom.uninject(old);}catch{/* host may already have retired it */}
+  }
+  function refresh(){
+    if(disposed)return;
+    try{
+      const state=composer.getState(),id=state.mounted?messages.getLatestMessageId():null;
+      if(root&&(state.chatId!==chatId||id!==messageId||!state.mounted))detach();
+      if(!state.mounted||!state.chatId||!id)return;
+      const target=dom.findMessageElement(id);
+      if(!target)return; // Native registry replays an injection when its message remounts.
+      if(root&&target.contains(root))return;
+      if(root)detach(); // Recover if host discarded a wrapper rather than replaying it.
+      root=dom.inject(target,'<div class="lbs-chat-anchor"><button type="button" aria-label="Lorebook Studio" title="Open Lorebook Studio"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-3-3-7-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-3-1-7-1-10 2v15"/></svg><span>Lorebook Studio</span></button></div>','beforeend');
+      const mount=root,btn=mount?.querySelector('button');if(!btn){detach();return;}
+      chatId=state.chatId;messageId=id;
+      btn.addEventListener('click',()=>{
+        if(disposed||root!==mount)return;
+        try{const current=composer.getState();if(current.mounted&&current.chatId===chatId&&messages.getLatestMessageId()===messageId)open();}
+        catch(e){report(e);}
+      });
+    }catch{/* Optional shortcut: drawer remains available; retry after next host update. */}
+  }
+  try{const stop=composer.onChange?.(refresh);if(typeof stop==='function')stops.push(stop);}catch{}
+  for(const event of ['MESSAGE_SENT','MESSAGE_RECEIVED','MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED','CHAT_SWITCHED','GENERATION_ENDED','GENERATION_STOPPED']){
+    try{const stop=ctx.events?.on(event,refresh);if(typeof stop==='function')stops.push(stop);}catch{/* older host */}
+  }
+  // Only a cheap state/visible-message check; catches delayed virtualizer mounts.
+  const timer=setInterval(refresh,750);refresh();
+  return ()=>{disposed=true;clearInterval(timer);for(const stop of stops)try{stop();}catch{}detach();try{removeStyle?.();}catch{}};
+}
 export function setup(ctx){
   const tab=ctx.ui.registerDrawerTab({id:'studio',title:'Lorebook Studio',shortName:'Lorebook',description:'Open the full-screen lorebook writing workspace',keywords:['world info','lore','editor']});
   const el=(tag,text,parent,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;if(parent)parent.append(n);return n;};
@@ -290,9 +346,9 @@ export function setup(ctx){
     handle.addEventListener('pointermove',move);handle.addEventListener('pointerup',finish);handle.addEventListener('pointercancel',finish);
   });}
   function open(){
-    if(modal)return;
+    if(closed||modal)return;
     if(!ctx.ui.showModal)throw Error('Host modal placement unavailable');
-    modal=ctx.ui.showModal({title:'Lorebook Studio · Development 0.1.3',width:Math.max(280,window.innerWidth-24),maxHeight:Math.max(360,window.innerHeight-24),persistent:true});
+    modal=ctx.ui.showModal({title:'Lorebook Studio · Development 0.1.4',width:Math.max(280,window.innerWidth-24),maxHeight:Math.max(360,window.innerHeight-24),persistent:true});
     const frame=el('section',undefined,modal.root,'lbs');el('style',CSS,frame);
     const toolbar=el('div',undefined,frame,'bar');
     const treeBtn=button(toolbar,'Library',()=>togglePane('left'));
@@ -533,5 +589,6 @@ export function setup(ctx){
     if([...drafts.values()].some(d=>d.base.world_book_id===b.id&&(d.dirty||d.pending)))throw Error('Draft changed while confirming.');
     await rpc('bookDelete',{bookId:b.id,updatedAt:b.updated_at,count:rows.length,entries:rows.map(e=>({id:e.id,revision:e.revision}))});await refreshLibrary();if(books.some(x=>x.id===b.id))throw Error('Deletion not verified');for(const [id,d] of drafts)if(d.base.world_book_id===b.id)drafts.delete(id);if(selectedBook===b.id){selectedBook=null;selectedEntry=null;renderEntry();}renderTree();
   }
+  unsubs.push(setupChatShortcut(ctx,open,report));
   return ()=>{closed=true;for(const d of drafts.values())clearTimeout(d.timer);for(const t of [searchTimer,eventTimer,tokenTimer,prefsTimer])clearTimeout(t);for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('Studio session ended'));}pending.clear();for(const stop of unsubs)if(typeof stop==='function')stop();drafts.clear();cache.clear();books=[];modal?.dismiss();tab.destroy();};
 }
