@@ -1,6 +1,6 @@
 # Lorebook Studio
 
-A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Development preview 0.1.0 — Stage 1, not a replacement for the native editor yet.**
+A content-first alternative editor for Lumiverse's native lorebooks, built as an independent Spindle extension. **Development preview 0.1.1 — Stage 1, not a replacement for the native editor yet.**
 
 ## Install for live testing
 
@@ -23,6 +23,14 @@ The manifest and dependency-free build files are committed. No local build is ne
 - Native world-book events and explicit Refresh; on reopen refresh cached and draft books. Account-scoped pane widths/model and best-effort recovery records use Spindle userStorage, not a second lorebook database. Recovery records contain only changed fields and native IDs/revision; restore is an explicit review, never an automatic write. Copy recovery text if storage fails. Do not discard a recovery record while its originating tab is still editing.
 - Native editor remains available outside Studio. No direct REST or database access, no generation, no automatic reindex or attachment changes. The vector flag is an explicit entry setting; native indexing may follow the host's behavior.
 
+## QA status
+
+Version 0.1.1 expands automated verification from 18 to **41 passing tests** (18 core/command tests and 23 frontend integration scenarios). The integration suite runs the actual built frontend and backend dispatch against a synthetic native host, exercising UI events, draft saves and recovery, CRUD, filtering, long text, conflict handling, token failure and responsive pane state. It is not a pixel-layout test.
+
+Seven reproduced regressions were fixed: keyboard saving before keyword blur, explicit save during an in-flight write, inline toggling replacing the content editor, opening panes from Focus, stale error after reverting a failed draft, stale search status after clearing, and simultaneous narrow-screen overlays. Read-only metadata and saved-state indicators also refresh correctly. Search loading and desktop pane width handling were tightened.
+
+An optional Playwright Chromium smoke test and a read-only GitHub Actions QA workflow are provided for real DOM, CSS and viewport checks. The local Chromium launch was blocked by the missing browser binary, so no real-browser success is claimed. See [QA report](docs/QA-0.1.1.md).
+
 ## Test safely
 
 This is the first real editor build. Use **disposable, unassociated books** and disabled entries first. Follow [Stage 1 live checklist](docs/STAGE-1-TEST.md). Confirm the layout, native read-back, event synchronization, concurrency and removal on your Lumiverse version before using valuable RP lore.
@@ -31,12 +39,19 @@ See [parity status](docs/PARITY.md) for known gaps and deferred stages. Host API
 
 ## Development
 
-Node 20+; no npm dependencies.
+Node 20+; no npm dependencies for the production build or core/DOM tests.
 
 ```sh
 npm run check
 ```
 
+Optional real-browser test (Python 3.12 + Playwright in a development environment):
+```sh
+python -m pip install playwright==1.62.0
+python -m playwright install chromium
+npm run test:browser
+```
+
 Source: `src/model.js` (field mapper/draft logic), `src/backend.js` (user/session-scoped allowlisted RPC), `src/frontend.js` (workspace). `npm run build` concatenates shared code into each standalone entry in `dist/`, avoiding runtime imports or external assets. Commit regenerated files with source changes.
 
-`main` remains reserved for approved releases. `test` preserves the API probe. Live acceptance is pending; do not merge automatically.
+`main` remains reserved for approved releases. `test` preserves the API probe. Live acceptance and real-browser CI results are pending; do not merge automatically.

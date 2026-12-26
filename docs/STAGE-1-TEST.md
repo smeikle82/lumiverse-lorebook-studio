@@ -1,4 +1,6 @@
-# Live acceptance checklist — 0.1.0 dev
+# Live acceptance checklist — 0.1.1 dev
+
+The automated suite now covers the core and frontend event paths listed below (see [QA report](QA-0.1.1.md)). This is a live-host compatibility checklist, not a request that the owner repeat every automated scenario manually. For initial owner review, install the branch, open the workspace, judge layout/workflow, verify a disposable entry round trip and report unexpected behavior. Additional cases are for targeted investigation only.
 
 Record host version/commit, browser/desktop, observed result and screenshots/errors. Do not use real RP books for first testing.
 

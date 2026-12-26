@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lorebook Studio — synthetic test host</title>
+<style>
+:root{color-scheme:dark;--lumiverse-bg:#181a20;--lumiverse-text:#e9e9f0;--lumiverse-text-dim:#a4a8b8;--lumiverse-border:#555666;--lumiverse-fill-subtle:#ffffff0b;--lumiverse-accent:#a69af9;font:14px system-ui,sans-serif;background:#121318;color:var(--lumiverse-text)}
+body{margin:0;padding:12px}button,input,textarea,select{font:inherit}
+.host-backdrop{position:fixed;inset:0;display:grid;place-items:center;background:#0008;padding:12px;box-sizing:border-box}
+.host-modal{max-width:100%;max-height:100%;min-width:0;display:flex;flex-direction:column;background:#181a20;border:1px solid #555666;border-radius:12px;padding:12px;box-sizing:border-box}
+.host-title{display:flex;justify-content:space-between;align-items:center;padding:0 0 10px;font-weight:600}
+.host-body{min-height:0;overflow:auto}
+</style>
+</head>
+<body><aside id="drawer"></aside><script type="module" src="./browser-host.js"></script></body>
+</html>

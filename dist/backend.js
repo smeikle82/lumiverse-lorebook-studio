@@ -70,14 +70,18 @@ export class Draft {
   edit(k,v){
     entryPatch({[k]:v});this.versions[k]=++this.sequence;
     if(same(this.base[k],v)&&!this.pending)delete this.fields[k];else this.fields[k]=v;
-    if(!['Conflict','Deleted','Error','Saving'].includes(this.status))this.status=this.dirty?'Unsaved':'Clean';
+    if(!this.dirty&&!this.pending&&this.status!=='Deleted'){
+      // An error/conflict with no remaining local changes is no longer a failed draft.
+      if(this.server){this.base=this.server;this.server=null;}
+      this.status='Clean';this.error=null;
+    }else if(!['Conflict','Deleted','Error','Saving'].includes(this.status))this.status='Unsaved';
   }
   receive(entry){
     if(!entry){this.server=null;this.status='Deleted';return;}
     entry=normalEntry(entry);
     if(this.pending)return;
     if(this.dirty&&entry.revision!==this.base.revision){this.server=entry;this.status='Conflict';return;}
-    if(!this.dirty){this.base=entry;this.server=null;this.status='Clean';}
+    if(!this.dirty){const unchanged=entry.revision===this.base.revision;this.base=entry;this.server=null;this.status=this.status==='Saved'&&unchanged?'Saved':'Clean';this.error=null;}
   }
   snapshot(){return {patch:entryPatch(this.fields),versions:{...this.versions},revision:revision(this.base.revision)};}
   accept(s,entry,ackRevision){
@@ -89,8 +93,8 @@ export class Draft {
     for(const k of Object.keys(this.fields))if(this.versions[k]===s.versions[k]||same(this.fields[k],entry[k]))delete this.fields[k];
     this.status=this.dirty?'Unsaved':'Saved';this.server=null;return true;
   }
-  reload(){if(!this.server)throw Error('No server version');this.base=this.server;this.fields={};this.server=null;this.status='Clean';}
-  reapply(){if(!this.server)throw Error('No server version');this.base=this.server;this.server=null;for(const k of Object.keys(this.fields))if(same(this.fields[k],this.base[k]))delete this.fields[k];this.status=this.dirty?'Unsaved':'Clean';}
+  reload(){if(!this.server)throw Error('No server version');this.base=this.server;this.fields={};this.server=null;this.status='Clean';this.error=null;}
+  reapply(){if(!this.server)throw Error('No server version');this.base=this.server;this.server=null;for(const k of Object.keys(this.fields))if(same(this.fields[k],this.base[k]))delete this.fields[k];this.status=this.dirty?'Unsaved':'Clean';this.error=null;}
 }
 
 // All requests are explicit, allowlisted commands; host supplies account/session.

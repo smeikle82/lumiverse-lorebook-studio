@@ -1,12 +1,14 @@
 {
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "Lorebook Studio",
   "identifier": "lorebook_studio",
   "author": "Thanatos",
   "github": "https://github.com/smeikle82/lumiverse-lorebook-studio",
   "homepage": "https://github.com/smeikle82/lumiverse-lorebook-studio/tree/dev",
   "description": "Content-first native lorebook editor. Stage 1 development preview.",
-  "permissions": ["world_books"],
+  "permissions": [
+    "world_books"
+  ],
   "entry_backend": "dist/backend.js",
   "entry_frontend": "dist/frontend.js"
 }

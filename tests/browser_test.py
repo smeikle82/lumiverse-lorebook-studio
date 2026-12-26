@@ -1,0 +1,86 @@
+"""Real Chromium smoke tests for the synthetic host; test data only.
+Install Python playwright + Chromium before running. No Lumiverse login needed.
+"""
+import http.server
+import os
+import socketserver
+import threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+
+ROOT = Path(__file__).resolve().parents[1]
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(ROOT), **kwargs)
+
+def click_button(page, name):
+    page.get_by_role("button", name=name, exact=True).click()
+
+def launch(page):
+    page.goto(url)
+    click_button(page, "Open workspace")
+    page.locator("summary", has_text="▱ Campaign").click()
+    page.locator("summary", has_text="Atlas").click()
+    page.locator('[data-node="e1"]').click()
+    expect(page.get_by_label("Entry content")).to_have_value("Original city")
+
+with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
+    url = "http://127.0.0.1:" + str(server.server_address[1]) + "/tests/browser.html"
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as p:
+        options = {"headless": True}
+        if os.environ.get("CHROMIUM_PATH"):
+            options["executable_path"] = os.environ["CHROMIUM_PATH"]
+        browser = p.chromium.launch(**options)
+        errors = []
+        desktop = browser.new_page(viewport={"width": 1440, "height": 900})
+        desktop.on("pageerror", lambda err: errors.append(str(err)))
+        launch(desktop)
+        content = desktop.get_by_label("Entry content")
+        assert content.bounding_box()["width"] > 500
+        assert content.bounding_box()["height"] > 300
+        expect(desktop.locator(".lbs .inspector")).to_be_hidden()
+        click_button(desktop, "Settings")
+        expect(desktop.locator(".lbs .inspector")).to_be_visible()
+        assert content.bounding_box()["width"] > 350
+        content.focus()
+        content.evaluate("(el) => { el.setSelectionRange(1, 4); window.qa.editor = el; }")
+        click_button(desktop, "Focus")
+        expect(desktop.locator(".lbs .library")).to_be_hidden()
+        expect(desktop.locator(".lbs .inspector")).to_be_hidden()
+        assert content.evaluate("(el) => el === window.qa.editor && el.selectionStart === 1 && el.selectionEnd === 4")
+        click_button(desktop, "Settings")
+        expect(desktop.locator(".lbs .inspector")).to_be_visible()
+        content.fill("  {{char}}\n" + "long text\n" * 5000 + "  ")
+        content.press("Control+s")
+        desktop.wait_for_function("window.qa.n.entries.get('e1').content.length > 50000")
+        expect(content).to_have_value("  {{char}}\n" + "long text\n" * 5000 + "  ")
+        assert desktop.evaluate("window.qa.n.entries.get('e1').uid") == "uid-e1"
+        desktop.get_by_label("Search all lorebooks and entries").fill("wyrm")
+        desktop.locator('[data-node="e3"]').click()
+        expect(desktop.get_by_label("Entry content")).to_have_value("Unique wyrm keyword")
+        desktop.get_by_label("Entry content").fill("local draft")
+        desktop.evaluate("window.qa.n.external('e3', {comment:'Native rename'})")
+        click_button(desktop, "Reapply local fields")
+        desktop.wait_for_function("window.qa.n.entries.get('e3').content === 'local draft'")
+        assert desktop.evaluate("window.qa.n.entries.get('e3').comment") == "Native rename"
+        print("PASS desktop layout, focus, long text, keyboard save, search and conflict")
+
+        mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        mobile.on("pageerror", lambda err: errors.append(str(err)))
+        launch(mobile)
+        expect(mobile.locator(".lbs .library")).to_be_hidden()
+        click_button(mobile, "Settings")
+        expect(mobile.locator(".lbs .inspector")).to_be_visible()
+        click_button(mobile, "Library")
+        expect(mobile.locator(".lbs .inspector")).to_be_hidden()
+        expect(mobile.locator(".lbs .library")).to_be_visible()
+        click_button(mobile, "Library")
+        assert mobile.get_by_label("Entry content").bounding_box()["width"] > 200
+        assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        print("PASS narrow layout and mutually exclusive overlays")
+        browser.close()
+        assert not errors, errors
+    server.shutdown()
