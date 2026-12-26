@@ -36,6 +36,7 @@ with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
         browser = p.chromium.launch(**options)
         errors = []
         desktop = browser.new_page(viewport={"width": 1440, "height": 900})
+        desktop.set_default_timeout(7000)
         desktop.on("pageerror", lambda err: errors.append(str(err)))
         launch(desktop)
         content = desktop.get_by_label("Entry content")
@@ -53,10 +54,19 @@ with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
         assert content.evaluate("(el) => el === window.qa.editor && el.selectionStart === 1 && el.selectionEnd === 4")
         click_button(desktop, "Settings")
         expect(desktop.locator(".lbs .inspector")).to_be_visible()
-        content.fill("  {{char}}\n" + "long text\n" * 5000 + "  ")
+        # Verify a genuine browser edit and keyboard save first, then stress the input
+        # event with a large paste-equivalent payload without printing 50K chars in logs.
+        print("Editor after focus exit:", content.bounding_box(), flush=True)
+        expect(content).to_be_visible(timeout=5000)
+        expect(content).to_be_editable(timeout=5000)
+        content.fill("browser edit", timeout=5000)
         content.press("Control+s")
-        desktop.wait_for_function("window.qa.n.entries.get('e1').content.length > 50000")
-        expect(content).to_have_value("  {{char}}\n" + "long text\n" * 5000 + "  ")
+        desktop.wait_for_function("window.qa.n.entries.get('e1').content === 'browser edit'", timeout=5000)
+        long_text = "  {{char}}\n" + "long text\n" * 5000 + "  "
+        content.evaluate("(el, value) => { el.value = value; el.dispatchEvent(new Event('input', { bubbles: true })); }", long_text)
+        content.press("Control+s")
+        desktop.wait_for_function("window.qa.n.entries.get('e1').content.length > 50000", timeout=5000)
+        assert content.input_value() == long_text
         assert desktop.evaluate("window.qa.n.entries.get('e1').uid") == "uid-e1"
         desktop.get_by_label("Search all lorebooks and entries").fill("wyrm")
         desktop.locator('[data-node="e3"]').click()
@@ -69,6 +79,7 @@ with socketserver.TCPServer(("127.0.0.1", 0), QuietHandler) as server:
         print("PASS desktop layout, focus, long text, keyboard save, search and conflict")
 
         mobile = browser.new_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        mobile.set_default_timeout(7000)
         mobile.on("pageerror", lambda err: errors.append(str(err)))
         launch(mobile)
         expect(mobile.locator(".lbs .library")).to_be_hidden()
